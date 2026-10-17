@@ -7,13 +7,14 @@
 #include <algorithm>
 #include "Apps/AppLauncher/Apps.h"
 #include "Engine/Components/Cadre.h"
+#include "Apps/App.h"
 
 
 #define COLOR_UNSELECTED 5
 #define COLOR_SELECTED 2
 
 
-class AppLauncher {
+class AppLauncher : public App {
     private :
         WINDOW* win;
         bool is_linux_console;
@@ -24,8 +25,8 @@ class AppLauncher {
 
     public :
         AppLauncher(WINDOW* win_, bool is_linux_console_);
-        void draw();
-        void handle_key(int key);
+        void draw() override;
+        void handle_key(int key) override;
         void launch(Apps app);
 };
 

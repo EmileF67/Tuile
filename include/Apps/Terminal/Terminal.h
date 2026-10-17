@@ -6,8 +6,9 @@
 #include "Apps/Terminal/TermBuffer.h"
 #include "Apps/Terminal/VtParser.h"
 #include <string>
+#include "Apps/App.h"
 
-class Terminal {
+class Terminal : public App {
     private:
         MainEngine& engine;
         WINDOW* win;
@@ -22,8 +23,8 @@ class Terminal {
         Terminal(WINDOW* window, MainEngine& main_engine, int row_count,
                  int column_count, const std::string& shell = "/bin/zsh");
         void poll();
-        void draw();
-        void handle_key(int key);
+        void draw() override;
+        void handle_key(int key) override;
         void resize(int rows, int cols);
         void toggle_focus();
         WINDOW* get_win() const;

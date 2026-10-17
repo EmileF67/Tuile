@@ -10,6 +10,7 @@
 #include <unordered_set>
 #include "Engine/Components/MessageBox.h"
 #include "Engine/MainEngine.h"
+#include "Apps/App.h"
 
 struct EntryDisplay {
     std::string icon;
@@ -65,7 +66,7 @@ struct Clipboard {
 
 class MainEngine; // forward declaration
 
-class FileManager {
+class FileManager : public App {
     private:
         MainEngine& mEngine; // Référence à MainEngine pour gérer les popups
     private:
@@ -126,10 +127,10 @@ class FileManager {
         ~FileManager();
 
         // Affiche l'application
-        void draw();
+        void draw() override;
 
         // Gère la navigation clavier
-        void handle_key(int key);
+        void handle_key(int key) override;
 
         // Génération de la liste des entrée du cwd
         void refresh_entries();
