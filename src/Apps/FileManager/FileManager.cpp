@@ -363,7 +363,7 @@ void FileManager::refresh_entries()
     } catch (const fs::filesystem_error& e) {
         entries.clear();                                                      // Si une erreur se présente on efface la liste des entrées
         entries.push_back("..");                                              // On ajoute un moyen de retour
-        entries.push_back("Permission Error, or another one, idk. (gl :3)");  // On ajoute l'indication d'une erreur
+        entries.push_back("PERMISSION ERROR");  // On ajoute l'indication d'une erreur
     }
 
     // Finally we modify the selected entry
