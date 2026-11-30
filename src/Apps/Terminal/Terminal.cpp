@@ -36,10 +36,10 @@ void send_sequence(Pty& pty, const char* sequence)
 }
 }
 
-Terminal::Terminal(WINDOW* window, MainEngine& main_engine, int row_count,
-                   int column_count, const std::string& shell)
-    : engine(main_engine), win(window), rows(std::max(1, row_count)),
-      cols(std::max(1, column_count)), focused(false),
+Terminal::Terminal(MainEngine& main_engine_, WINDOW* win_, bool is_linux_console_, const std::string& shell)
+    : App(main_engine_, win_, is_linux_console_),
+      rows(1),
+      cols(1),
       pty(std::make_unique<Pty>()),
       buf(std::make_unique<TermBuffer>(rows, cols)),
       parser(std::make_unique<VtParser>(*buf))
@@ -51,8 +51,6 @@ Terminal::Terminal(WINDOW* window, MainEngine& main_engine, int row_count,
     buf->resize(rows, cols);
     pty->spawn(rows, cols, shell);
 }
-
-// Terminal::Terminal() { }
 
 void Terminal::poll()
 {
@@ -91,16 +89,16 @@ void Terminal::draw()
         }
     }
 
-    if (focused) {
-        const int cursor_row = buf->get_cursor_row();
-        const int cursor_col = buf->get_cursor_col();
-        if (cursor_row >= 0 && cursor_row < rows &&
-            cursor_col >= 0 && cursor_col < cols) {
-            wattron(win, A_REVERSE);
-            mvwaddnwstr(win, cursor_row, cursor_col, &buf->at(cursor_row, cursor_col).ch, 1);
-            wattroff(win, A_REVERSE);
-        }
-    }
+    // if (focused) {
+    //     const int cursor_row = buf->get_cursor_row();
+    //     const int cursor_col = buf->get_cursor_col();
+    //     if (cursor_row >= 0 && cursor_row < rows &&
+    //         cursor_col >= 0 && cursor_col < cols) {
+    //         wattron(win, A_REVERSE);
+    //         mvwaddnwstr(win, cursor_row, cursor_col, &buf->at(cursor_row, cursor_col).ch, 1);
+    //         wattroff(win, A_REVERSE);
+    //     }
+    // }
     wnoutrefresh(win);
 }
 
@@ -146,12 +144,12 @@ void Terminal::resize(int row_count, int column_count)
         pty->resize(rows, cols);
 }
 
-void Terminal::toggle_focus()
-{
-    focused = !focused;
-}
+// void Terminal::toggle_focus()
+// {
+//     focused = !focused;
+// }
 
-WINDOW* Terminal::get_win() const
-{
-    return win;
-}
+// WINDOW* Terminal::get_win() const
+// {
+//     return win;
+// }

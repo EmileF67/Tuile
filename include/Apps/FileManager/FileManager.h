@@ -68,10 +68,6 @@ class MainEngine; // forward declaration
 
 class FileManager : public App {
     private:
-        MainEngine& mEngine; // Référence à MainEngine pour gérer les popups
-    private:
-        WINDOW* win;
-
         // NEW
         int inner_top;
         int inner_left;
@@ -81,7 +77,6 @@ class FileManager : public App {
         std::string start_path;
         bool display_size;
         bool display_dotfiles;
-        bool is_linux_console;
 
         // State
         bool editing_path;
@@ -111,17 +106,17 @@ class FileManager : public App {
         bool display_perms;
 
         Clipboard clipboard;
-        
-        bool focused;
 
         // Coos curseur
         int top_curseur;
         int left_curseur;
 
+        // Compteur de boucle principale
+        int loop_counter;
 
     public:
         // Constructeur
-        FileManager(WINDOW* stdscr, MainEngine& mEngine_, const std::string& start_path_, bool display_size_, bool display_dotfiles_, bool is_linux_console_);
+        FileManager(MainEngine& main_engine_, WINDOW* win_, bool is_linux_console_, const std::string& start_path_, bool display_size_, bool display_dotfiles_);
 
         // Destructeur
         ~FileManager();
@@ -132,6 +127,12 @@ class FileManager : public App {
         // Gère la navigation clavier
         void handle_key(int key) override;
 
+        // Gère l'actualisation même sans input
+        void poll() override;
+
+        // Permet de redéfinir les dimenssions de l'app
+        void resize(int rows, int cols) override;
+
         // Génération de la liste des entrée du cwd
         void refresh_entries();
 
@@ -139,7 +140,7 @@ class FileManager : public App {
         std::string get_cwd() { return cwd; };
 
         // Obtenir la fenêtre
-        WINDOW* get_win() { return win; };
+        // WINDOW* get_win() { return win; };
 
         // Savoir si on est entrain d'éditer le chemin à la main
         bool is_editing_path() { return editing_path; };

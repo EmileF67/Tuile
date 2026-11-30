@@ -9,7 +9,7 @@ enum class Apps {
 };
 
 
-std::string_view toString(Apps app)
+inline std::string_view toString(Apps app)
 {
     switch (app) {
         case Apps::FileManager:
@@ -22,7 +22,7 @@ std::string_view toString(Apps app)
     return "Unknown";
 }
 
-std::string_view toIcon(Apps app)
+inline std::string_view toIcon(Apps app)
 {
     switch (app) {
         case Apps::FileManager:

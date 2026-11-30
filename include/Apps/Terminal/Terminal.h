@@ -10,24 +10,21 @@
 
 class Terminal : public App {
     private:
-        MainEngine& engine;
-        WINDOW* win;
         int rows;
         int cols;
-        bool focused;
+        // bool focused;
         std::unique_ptr<Pty> pty;
         std::unique_ptr<TermBuffer> buf;
         std::unique_ptr<VtParser> parser;
 
     public:
-        Terminal(WINDOW* window, MainEngine& main_engine, int row_count,
-                 int column_count, const std::string& shell = "/bin/zsh");
-        void poll();
+        Terminal(MainEngine& main_engine_, WINDOW* win_, bool is_linux_console_, const std::string& shell = "/bin/zsh");
+        void poll() override;
         void draw() override;
         void handle_key(int key) override;
-        void resize(int rows, int cols);
-        void toggle_focus();
-        WINDOW* get_win() const;
+        void resize(int rows, int cols) override;
+        // void toggle_focus();
+        // WINDOW* get_win() const;
 };
 
 

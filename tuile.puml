@@ -303,8 +303,8 @@ package Apps_.FileManager_ {
         - left_curseur : int
         + FileManager(mEngine : MainEngine&, config : const FileManagerLaunchConfig&)
         + ~FileManager()
-        + draw() : void
-        + handle_key(key : int) : void
+        + <<override>> draw() : void
+        + <<override>> handle_key(key : int) : void
         + resize(rows : int, cols : int) : void
         + refresh_entries() : void
         + get_cwd() : std::string
@@ -470,7 +470,7 @@ package Apps_.AppLauncher_ {
         - scroll_offset : std::size_t
         - apps : std::vector<Apps>
         - cadre : Cadre
-        + AppLauncher(main_engine : MainEngine&)
+        + AppLauncher(main_engine_ : MainEngine&, win_ : WINDOW*, is_linux_console_ : bool)
         + draw() : void
         + handle_key(key : int) : void
         + build_launch_request(app : Apps) : LaunchRequest
@@ -524,13 +524,19 @@ package Engine_.Workspaces_ {
         + remove_app(id : AppId) : std::unique_ptr<App>
     }
 
+    enum SplitOrientation {
+        Vertical
+        Horizontal
+    }
+
     struct WindowsNode {
         + parent : WindowsNode*
-        + children : WindowsNode[2]
-        + app_id : AppId
+        + first : std::unique_ptr<WindowsNode>
+        + second : std::unique_ptr<WindowsNode>
+        + app_id : std::optional<AppId>
+        + orientation SplitOrientation
         + split_ratio : float
-        + split_top : bool
-        + is_node : bool
+        + is_leaf() : bool
     }
 
     class AppManager {
@@ -559,7 +565,7 @@ package Engine_.Workspaces_ {
     class AppFactory {
         - engine : MainEngine&
         - is_linux_console : bool
-        + AppFactory(engine : MainEngine&, is_linux_console : bool)
+        + AppFactory(engine_ : MainEngine&, is_linux_console_ : bool)
         + create(request : const LaunchRequest&) : std::unique_ptr<App>
     }
 

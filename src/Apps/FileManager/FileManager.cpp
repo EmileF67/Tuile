@@ -85,26 +85,24 @@ FileManager::~FileManager() = default;
 
 // --- Constructeur ---
 FileManager::FileManager(
-    WINDOW* stdscr,
-    MainEngine& mEngine_,
+    MainEngine& main_engine_,
+    WINDOW* win_,
+    bool is_linux_console_,
     const std::string& start_path_,
     bool display_size_,
-    bool display_dotfiles_,
-    bool is_linux_console_)
-    : mEngine(mEngine_),
-      win(stdscr),
+    bool display_dotfiles_)
+    : App(main_engine_, win_, is_linux_console_),
       inner_top(0),
       inner_left(0),
       inner_bottom(0),
       inner_right(0),
-      start_path(start_path_),
+      cwd(start_path_),                     // Le chemin vers de dossier actuel
       display_size(display_size_),
       display_dotfiles(display_dotfiles_),
-      is_linux_console(is_linux_console_),
       msgbox(nullptr)
 {
     // On initialise chaque variable
-    cwd             = start_path;       // Le chemin vers de dossier actuel
+    // cwd             = start_path;       
     path_input      = "";               // La chaine qui représente la recherche de l'utilisateur
     selected        = 0;                // L'indice de l'élément selectionné (entries)
     scroll_offset   = 0;                // Le scroll à ajouter lors de l'affichage des entrées
@@ -128,20 +126,29 @@ FileManager::FileManager(
     display_perms   = false;            // Si on affiche les permissions de chaque élément
     clipboard.clear();                  // Initialiser le clipboard
 
-    focused = false;                    // Si l'instance du filemanager est celle qui est focus en ce moment (affichage *)
+    // focused = false;                    // Si l'instance du filemanager est celle qui est focus en ce moment (affichage *)
 
     // Pour le placement du curseur
     top_curseur = 0;
     left_curseur = 0;
+
+    // Compteur de boucle principale
+    loop_counter = 0;
 }
 
-void FileManager::toggle_focus() {
-    focused = focused == false;
+void FileManager::resize(int rows, int cols)
+{
+    if (win != nullptr && rows > 0 && cols > 0)
+        wresize(win, rows, cols);
 }
 
-void FileManager::set_focused(bool focused_state) {
-    focused = focused_state;
-}
+// void FileManager::toggle_focus() {
+//     focused = focused == false;
+// }
+
+// void FileManager::set_focused(bool focused_state) {
+//     focused = focused_state;
+// }
 
 void FileManager::compute_inner_area(int& top, int& left, int& bottom, int& right)
 {
@@ -513,9 +520,9 @@ void FileManager::draw_header(int top, int left, int bottom, int right, std::str
 
     // Afficher le statut de focus
     std::string star = " ";
-    if (focused) {
-        star = "*";
-    }
+    // if (focused) {
+    //     star = "*";
+    // }
 
     wattron(win, COLOR_PAIR(4));
     mvwaddstr(win, 1, 1, star.c_str());
@@ -626,25 +633,25 @@ void FileManager::draw_popups()
     
     // Si l'on est entrain de faire un choix pour un nouvel élément
     if (input_new) {
-        if (!mEngine.has_active_popup()) {  // Pas de popup actif, en créer un
+        if (!main_engine.has_active_popup()) {  // Pas de popup actif, en créer un
             using Choice = std::pair<std::string, std::string>;
             using Choices = std::pair<Choice, Choice>;
             Choices choix = {{"🗋 ", "Fichier"}, {"🖿 ", "Dossier"}};
-            mEngine.create_double_choices_popup("Créer un nouveau fichier ou dossier ?", choix);
+            main_engine.create_double_choices_popup("Créer un nouveau fichier ou dossier ?", choix);
         }
     }
 
     // Si l'on est entrain de définir le nom du nouvel élément
     if (input_new_name) {
-        if (!mEngine.has_active_popup()) {
+        if (!main_engine.has_active_popup()) {
             std::string label = (nouveau == 0) ? "Nouveau fichier" : "Nouveau dossier";
-            mEngine.create_input_popup(label);
+            main_engine.create_input_popup(label);
         }
     }
 
     // Si l'on est entrain de retirer un élément
     if (remove_element) {
-        if (!mEngine.has_active_popup()) {
+        if (!main_engine.has_active_popup()) {
             std::string label;
             if (cwd == "/home/emile/.Corbeille") {
                 label = "Supprimer " + entries[selected] + " définitivement ?";
@@ -654,21 +661,21 @@ void FileManager::draw_popups()
             using Choice = std::pair<std::string, std::string>;
             using Choices = std::pair<Choice, Choice>;
             Choices choix = {{"✓ ", "Oui"}, {"x", "Non"}};
-            mEngine.create_double_choices_popup(label, choix);
+            main_engine.create_double_choices_popup(label, choix);
         }
     }
 
     // Si l'on est entrain de renommer un élément
     if (rename_element) {
-        if (!mEngine.has_active_popup()) {
+        if (!main_engine.has_active_popup()) {
             std::string label = "Renommer " + entries[selected];
-            mEngine.create_input_popup(label);
+            main_engine.create_input_popup(label);
         }
     }
 
     // Si l'on est entrain de copier/couter un élément
     if (copying) {
-        if (!mEngine.has_active_popup()) {
+        if (!main_engine.has_active_popup()) {
             std::string label;
             switch (clipboard.mode) {
                 case ClipboardMode::Copy :
@@ -686,7 +693,7 @@ void FileManager::draw_popups()
             using Choice = std::pair<std::string, std::string>;
             using Choices = std::pair<Choice, Choice>;
             Choices choix = {{"✓ ", "Oui"}, {"x", "Non"}};
-            mEngine.create_double_choices_popup(label, choix);
+            main_engine.create_double_choices_popup(label, choix);
         }
     }
 }
@@ -802,10 +809,9 @@ void FileManager::handle_key(int key)
     }
 
     // Gérer les popups si un popup est actuellement affichable
-    if (mEngine.has_active_popup()) {
-        mEngine.global_handle_key(key);
+    if (main_engine.has_active_popup()) {
         // Si le popup n'est pas terminé, bloquer les autres touches
-        if (!mEngine.is_popup_done()) {
+        if (!main_engine.is_popup_done()) {
             return;
         }
         // Si le popup est terminé, on continue pour traiter la transition d'état
@@ -1050,10 +1056,10 @@ void FileManager::handle_key(int key)
 
             // Choix de la nature du nouvel élément 
             if (input_new) {
-                if (mEngine.is_popup_done()) {
-                    nouveau = mEngine.get_double_choices_popup_value();
+                if (main_engine.is_popup_done()) {
+                    nouveau = main_engine.get_double_choices_popup_value();
 
-                    mEngine.reset_popups();
+                    main_engine.reset_popups();
                     input_new = false;
                     input_new_name = true;
                 }
@@ -1061,8 +1067,8 @@ void FileManager::handle_key(int key)
 
             // Choix du nom du nouvel élément
             else if (input_new_name) {
-                if (mEngine.is_popup_done()) {
-                    new_name = mEngine.get_input_popup_value();
+                if (main_engine.is_popup_done()) {
+                    new_name = main_engine.get_input_popup_value();
 
                     if (nouveau == 0) {
                         std::ofstream file(fs::path(cwd) / new_name, std::ios::out);
@@ -1072,7 +1078,7 @@ void FileManager::handle_key(int key)
                         fs::create_directory(fs::path(cwd) / new_name);
                     }
 
-                    mEngine.reset_popups();
+                    main_engine.reset_popups();
                     input_new_name = false;
 
                     refresh_entries();
@@ -1081,8 +1087,8 @@ void FileManager::handle_key(int key)
 
             // Suppression d'un élément
             else if (remove_element) {
-                if (mEngine.is_popup_done()) {
-                    if (mEngine.get_double_choices_popup_value() == 0) {
+                if (main_engine.is_popup_done()) {
+                    if (main_engine.get_double_choices_popup_value() == 0) {
                         if (std::string((fs::path(cwd) / entries[selected]).string()).find("/home/emile/.Corbeille") == std::string::npos) {
                             fs::rename(fs::path(cwd) / entries[selected], fs::path("/home/emile/.Corbeille") / entries[selected]);
                         } else {
@@ -1096,7 +1102,7 @@ void FileManager::handle_key(int key)
                         }
                     }
 
-                    mEngine.reset_popups();
+                    main_engine.reset_popups();
                     remove_element = false;
 
                     refresh_entries();
@@ -1105,11 +1111,11 @@ void FileManager::handle_key(int key)
 
             // Renommage d'un élément
             else if (rename_element) {
-                if (mEngine.is_popup_done()) {
-                    new_rename = mEngine.get_input_popup_value();
+                if (main_engine.is_popup_done()) {
+                    new_rename = main_engine.get_input_popup_value();
                     std::filesystem::rename(fs::path(cwd) / entries[selected], fs::path(cwd) / new_rename);
 
-                    mEngine.reset_popups();
+                    main_engine.reset_popups();
                     rename_element = false;
 
                     refresh_entries();
@@ -1117,10 +1123,10 @@ void FileManager::handle_key(int key)
             }
 
             else if (copying) {
-                if (mEngine.is_popup_done()) {
+                if (main_engine.is_popup_done()) {
                     copy_to_path();
                     path_to_copy.clear();
-                    mEngine.reset_popups();
+                    main_engine.reset_popups();
                     copying = false;
 
                     refresh_entries();
@@ -1128,4 +1134,13 @@ void FileManager::handle_key(int key)
             }
         }
     }
+}
+
+
+void FileManager::poll() {
+    if (loop_counter == 0) {
+        refresh_entries();
+    }
+    
+    loop_counter = (loop_counter + 1) % 15;
 }

@@ -2,16 +2,22 @@
 #define MAINENGINE_H
 
 #include "Engine/Components/Popup2.h"
+#include "Engine/AppManager/AppManager.h"
 #include "Apps/Bar/Bar.h"
 #include <ncurses.h>
 #include <string>
 #include <vector>
 #include <queue>
 #include <memory>
+#include <filesystem>
+#include <optional>
 
 //                            Logo        Label
 using Choice  = std::pair<std::string, std::string>;
 using Choices = std::pair<Choice, Choice>;
+
+class AppFactory;
+class WorkspaceManager;
 
 class MainEngine {
     private:
@@ -19,8 +25,8 @@ class MainEngine {
         bool is_linux_console;
 
         // ORDRE GARANTI
-        std::vector<WINDOW*> windows;
-        std::vector<std::string> window_names;
+        // std::vector<WINDOW*> windows;
+        // std::vector<std::string> window_names;
 
         int rows;
         int cols;
@@ -38,19 +44,40 @@ class MainEngine {
         // La barre
         std::unique_ptr<Bar> bar;
 
-        void update_layout();
+        std::filesystem::path start_path;
+        bool command_mode;
+        std::optional<AppId> launcher_app_id;
+
+        // App Factory
+        const std::unique_ptr<AppFactory> app_factory;
+
+        void handle_command_key(int key);
+        void resolve_launcher_result();
+            
+
+    public :
+        // Workspace Manager
+        std::unique_ptr<WorkspaceManager> workspace_manager;
+
 
     public:
-        explicit MainEngine(WINDOW* stdscr_, bool is_linux_console_);
+        explicit MainEngine(
+            WINDOW* stdscr_,
+            bool is_linux_console_,
+            std::filesystem::path start_path_ = std::filesystem::current_path()
+        );
         ~MainEngine();
 
-        WINDOW* new_window(const std::string& name);
+        // Permet au WorkspaceManager d'attribuer une nouvelle fenêtre à un nouveau Workspace
+        WINDOW* new_window();
 
         void refresh_all_and_update();
 
         bool detect_resizing();
 
         bool global_handle_key(int key);
+        void handle_key(int key);
+        void poll();
 
         void load_bar_modules(WINDOW* stdscr);
 
