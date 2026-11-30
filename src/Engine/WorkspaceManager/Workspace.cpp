@@ -4,6 +4,7 @@
 #include <functional>
 #include <limits>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -62,6 +63,20 @@ void collect_app_ids(const WindowsNode& node, std::vector<AppId>& app_ids)
         collect_app_ids(*node.second, app_ids);
 }
 
+WindowsNode* find_app_node(WindowsNode& node, AppId app_id)
+{
+    if (node.app_id == app_id)
+        return &node;
+
+    if (node.first) {
+        if (WindowsNode* found = find_app_node(*node.first, app_id))
+            return found;
+    }
+    if (node.second)
+        return find_app_node(*node.second, app_id);
+    return nullptr;
+}
+
 void collect_app_areas(
     const WindowsNode& node,
     const LayoutArea& area,
@@ -81,46 +96,52 @@ void collect_app_areas(
         collect_app_areas(*node.second, second_area, app_areas);
 }
 
-void build_layout(
-    WindowsNode& node,
-    const std::vector<AppId>& app_ids,
-    std::size_t begin,
-    std::size_t end,
-    const LayoutArea& area,
-    WindowsNode* parent)
+bool is_empty(const WindowsNode& node)
 {
-    node.parent = parent;
-    node.first.reset();
-    node.second.reset();
-    node.app_id.reset();
+    return !node.app_id && !node.first && !node.second;
+}
 
-    const std::size_t count = end - begin;
-    if (count == 0)
-        return;
-    if (count == 1) {
-        node.app_id = app_ids[begin];
-        return;
+void adopt_node_contents(WindowsNode& destination, WindowsNode& source)
+{
+    destination.app_id = std::move(source.app_id);
+    destination.orientation = source.orientation;
+    destination.split_ratio = source.split_ratio;
+    destination.first = std::move(source.first);
+    destination.second = std::move(source.second);
+    if (destination.first)
+        destination.first->parent = &destination;
+    if (destination.second)
+        destination.second->parent = &destination;
+}
+
+bool remove_app_from_layout(WindowsNode& node, AppId app_id)
+{
+    if (node.app_id) {
+        if (*node.app_id != app_id)
+            return false;
+        node.app_id.reset();
+        return true;
     }
 
-    const bool can_split_vertically = area.cols > 1;
-    const bool can_split_horizontally = area.rows > 1;
-    if (can_split_vertically && (!can_split_horizontally || area.cols >= area.rows))
-        node.orientation = SplitOrientation::Vertical;
-    else
-        node.orientation = SplitOrientation::Horizontal;
+    for (auto* child_ptr : {&node.first, &node.second}) {
+        if (!*child_ptr || !remove_app_from_layout(**child_ptr, app_id))
+            continue;
 
-    const std::size_t first_count = (count + 1) / 2;
-    node.split_ratio = static_cast<float>(first_count) / static_cast<float>(count);
-    node.first = std::make_unique<WindowsNode>();
-    node.second = std::make_unique<WindowsNode>();
-    node.first->parent = &node;
-    node.second->parent = &node;
-
-    LayoutArea first_area{};
-    LayoutArea second_area{};
-    split_area(node, area, first_area, second_area);
-    build_layout(*node.first, app_ids, begin, begin + first_count, first_area, &node);
-    build_layout(*node.second, app_ids, begin + first_count, end, second_area, &node);
+        if (is_empty(**child_ptr)) {
+            std::unique_ptr<WindowsNode> removed = std::move(*child_ptr);
+            std::unique_ptr<WindowsNode>& sibling =
+                child_ptr == &node.first ? node.second : node.first;
+            if (sibling)
+                adopt_node_contents(node, *sibling);
+            else {
+                node.app_id.reset();
+                node.first.reset();
+                node.second.reset();
+            }
+        }
+        return true;
+    }
+    return false;
 }
 }
 
@@ -248,39 +269,87 @@ bool Workspace::focus_direction(int key) {
     if (focused == app_areas.end())
         return false;
 
-    const double current_row = focused->second.row + focused->second.rows / 2.0;
-    const double current_col = focused->second.col + focused->second.cols / 2.0;
+    if (key != KEY_LEFT && key != KEY_RIGHT &&
+        key != KEY_UP && key != KEY_DOWN)
+        return false;
+
+    const LayoutArea& current_area = focused->second;
+    const auto interval_gap = [](int first_start, int first_extent, int second_start, int second_extent) {
+        const int first_end = first_start + first_extent;
+        const int second_end = second_start + second_extent;
+        return std::max({0, first_start - second_end, second_start - first_end});
+    };
+
     AppId candidate_id = -1;
-    double best_score = std::numeric_limits<double>::infinity();
+    auto best_score = std::make_tuple(
+        std::numeric_limits<int>::max(),
+        std::numeric_limits<int>::max(),
+        std::numeric_limits<double>::infinity()
+    );
 
     for (const auto& [app_id, area] : app_areas) {
         if (app_id == focused_id)
             continue;
 
-        const double row = area.row + area.rows / 2.0;
-        const double col = area.col + area.cols / 2.0;
-        double primary_distance = 0.0;
-        double secondary_distance = 0.0;
+        int primary_distance = 0;
+        int secondary_gap = 0;
+        double secondary_center_distance = 0.0;
 
-        if (key == KEY_LEFT || key == KEY_RIGHT) {
-            const double delta = col - current_col;
-            if ((key == KEY_LEFT && delta >= 0.0) ||
-                (key == KEY_RIGHT && delta <= 0.0))
+        if (key == KEY_LEFT) {
+            const int candidate_end = area.col + area.cols;
+            if (candidate_end > current_area.col)
                 continue;
-            primary_distance = std::abs(delta);
-            secondary_distance = std::abs(row - current_row);
-        } else if (key == KEY_UP || key == KEY_DOWN) {
-            const double delta = row - current_row;
-            if ((key == KEY_UP && delta >= 0.0) ||
-                (key == KEY_DOWN && delta <= 0.0))
+            primary_distance = current_area.col - candidate_end;
+            secondary_gap = interval_gap(
+                area.row, area.rows, current_area.row, current_area.rows
+            );
+            secondary_center_distance = std::abs(
+                area.row + area.rows / 2.0 -
+                (current_area.row + current_area.rows / 2.0)
+            );
+        } else if (key == KEY_RIGHT) {
+            const int current_end = current_area.col + current_area.cols;
+            if (area.col < current_end)
                 continue;
-            primary_distance = std::abs(delta);
-            secondary_distance = std::abs(col - current_col);
+            primary_distance = area.col - current_end;
+            secondary_gap = interval_gap(
+                area.row, area.rows, current_area.row, current_area.rows
+            );
+            secondary_center_distance = std::abs(
+                area.row + area.rows / 2.0 -
+                (current_area.row + current_area.rows / 2.0)
+            );
+        } else if (key == KEY_UP) {
+            const int candidate_end = area.row + area.rows;
+            if (candidate_end > current_area.row)
+                continue;
+            primary_distance = current_area.row - candidate_end;
+            secondary_gap = interval_gap(
+                area.col, area.cols, current_area.col, current_area.cols
+            );
+            secondary_center_distance = std::abs(
+                area.col + area.cols / 2.0 -
+                (current_area.col + current_area.cols / 2.0)
+            );
         } else {
-            return false;
+            const int current_end = current_area.row + current_area.rows;
+            if (area.row < current_end)
+                continue;
+            primary_distance = area.row - current_end;
+            secondary_gap = interval_gap(
+                area.col, area.cols, current_area.col, current_area.cols
+            );
+            secondary_center_distance = std::abs(
+                area.col + area.cols / 2.0 -
+                (current_area.col + current_area.cols / 2.0)
+            );
         }
 
-        const double score = primary_distance + secondary_distance * 2.0;
+        const auto score = std::make_tuple(
+            primary_distance,
+            secondary_gap,
+            secondary_center_distance
+        );
         if (score < best_score) {
             best_score = score;
             candidate_id = app_id;
@@ -309,18 +378,71 @@ AppId Workspace::add_app(std::unique_ptr<App> app) {
     if (win == nullptr)
         throw std::runtime_error("Impossible d'ajouter une application à un workspace sans fenêtre");
 
-    const AppId app_id = app_manager->add(std::move(app));
-    if (app_id < 0)
-        return app_id;
-
     std::vector<AppId> app_ids;
     collect_app_ids(layout, app_ids);
-    app_ids.push_back(app_id);
 
     int rows = 0;
     int cols = 0;
     getmaxyx(win, rows, cols);
-    build_layout(layout, app_ids, 0, app_ids.size(), {0, 0, rows, cols}, nullptr);
+    if (app_ids.empty()) {
+        const AppId app_id = app_manager->add(std::move(app));
+        if (app_id < 0)
+            return app_id;
+        layout.app_id = app_id;
+        relayout(rows, cols);
+        return app_id;
+    }
+
+    AppId target_id = app_manager->focused_id();
+    WindowsNode* target = find_app_node(layout, target_id);
+    if (target == nullptr) {
+        target_id = app_ids.back();
+        target = find_app_node(layout, target_id);
+    }
+    if (target == nullptr)
+        throw std::runtime_error("Impossible de trouver la fenêtre à découper");
+
+    std::vector<std::pair<AppId, LayoutArea>> app_areas;
+    collect_app_areas(layout, {0, 0, rows, cols}, app_areas);
+    const auto target_area = std::find_if(
+        app_areas.begin(),
+        app_areas.end(),
+        [target_id](const auto& app_area) { return app_area.first == target_id; }
+    );
+    if (target_area == app_areas.end())
+        throw std::runtime_error("Impossible de trouver la zone de la fenêtre à découper");
+
+    const bool can_split_vertically = target_area->second.cols > 1;
+    const bool can_split_horizontally = target_area->second.rows > 1;
+    if (!can_split_vertically && !can_split_horizontally)
+        throw std::runtime_error("Aucune dimension disponible pour découper la fenêtre");
+
+    const SplitOrientation preferred_orientation = target->parent == nullptr
+        ? SplitOrientation::Vertical
+        : (target->parent->orientation == SplitOrientation::Vertical
+            ? SplitOrientation::Horizontal
+            : SplitOrientation::Vertical);
+    SplitOrientation orientation = preferred_orientation;
+    if (orientation == SplitOrientation::Vertical && !can_split_vertically)
+        orientation = SplitOrientation::Horizontal;
+    else if (orientation == SplitOrientation::Horizontal && !can_split_horizontally)
+        orientation = SplitOrientation::Vertical;
+
+    const AppId app_id = app_manager->add(std::move(app));
+    if (app_id < 0)
+        return app_id;
+
+    const AppId previous_app_id = *target->app_id;
+    target->app_id.reset();
+    target->orientation = orientation;
+    target->split_ratio = 0.5f;
+    target->first = std::make_unique<WindowsNode>();
+    target->first->parent = target;
+    target->first->app_id = previous_app_id;
+    target->second = std::make_unique<WindowsNode>();
+    target->second->parent = target;
+    target->second->app_id = app_id;
+
     relayout(rows, cols);
     return app_id;
 }
@@ -359,16 +481,17 @@ std::unique_ptr<App> Workspace::remove_app(AppId id) {
         app_windows.erase(window);
     }
 
+    if (!remove_app_from_layout(layout, id))
+        throw std::runtime_error("Impossible de retirer l'application du layout");
+
     std::unique_ptr<App> removed_app = app_manager->remove(id);
-    std::vector<AppId> app_ids;
-    collect_app_ids(layout, app_ids);
-    app_ids.erase(std::remove(app_ids.begin(), app_ids.end(), id), app_ids.end());
 
     int rows = 0;
     int cols = 0;
     getmaxyx(win, rows, cols);
-    build_layout(layout, app_ids, 0, app_ids.size(), {0, 0, rows, cols}, nullptr);
     relayout(rows, cols);
+    std::vector<AppId> app_ids;
+    collect_app_ids(layout, app_ids);
     if (!app_ids.empty())
         app_manager->set_focus(app_ids.back());
     return removed_app;

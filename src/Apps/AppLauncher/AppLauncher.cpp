@@ -26,6 +26,8 @@ void AppLauncher::draw() {
     if (win == nullptr)
         return;
 
+    werase(win);
+
     cadre.draw();
 
     // Afficher le titre de la fenêtre
