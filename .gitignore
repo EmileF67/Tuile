@@ -4,3 +4,4 @@ compiler.txt
 *.exe
 *bak*
 tuile.svg
+.vscode
