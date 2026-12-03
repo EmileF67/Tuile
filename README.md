@@ -60,10 +60,10 @@ sudo pacman -S noto-fonts-emoji
 ```
 
 
-## 4. Create the build directory
+## 4. Create the bin directory
 
 ```bash
-mkdir -p build
+mkdir -p bin
 ```
 
 ## 5. Compile the project
@@ -72,14 +72,14 @@ mkdir -p build
 make
 ```
 
-The compiled executable will be located at `Tuile/build/main`.
+The compiled executable will be located at `Tuile/bin/main`.
 
 ---
 
 # Running T.U.I.L.E
 
 ```bash
-./build/main
+./bin/main
 ```
 
 Or just use the `run.sh` file.
