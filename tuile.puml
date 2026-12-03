@@ -21,6 +21,7 @@ package Engine_ {
         - command_mode : bool
         - launcher_app_id : std::optional<AppId>
         - app_factory : const std::unique_ptr<AppFactory>
+        - std::optional<CursorRequest> cursor_request;
         + workspace_manager : std::unique_ptr<WorkspaceManager>
         + MainEngine(stdscr : WINDOW*, is_linux_console : bool, start_path : std::filesystem::path = current_path())
         + ~MainEngine()
@@ -43,12 +44,20 @@ package Engine_ {
         + draw_popup() : void
         + draw_bar() : void
         + reset_popups() : void
+        + void request_cursor(WINDOW* window, int y, int x);
+        + void update_cursor();
     }
 
     enum BarArea <<enum>> {
         Left
         Middle
         Right
+    }
+
+    struct CursorRequest <<struct>> {
+        WINDOW* window;
+        int y;
+        int x;
     }
 }
 
@@ -547,6 +556,7 @@ package Engine_.Workspaces_ {
         + focus_direction(key : int) : bool
         + get_app_manager() : AppManager&
         + find_app(id : AppId) : App*
+        + find_app_id_by_window(WINDOW* window) const : std::optional<AppId>
         + app_window(id : AppId) const : WINDOW*
         + add_app(app : std::unique_ptr<App>) : AppId
         + replace_app(id : AppId, app : std::unique_ptr<App>) : bool

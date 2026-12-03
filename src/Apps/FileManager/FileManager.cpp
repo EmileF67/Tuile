@@ -455,9 +455,8 @@ std::string obtenir_permissions(const fs::path& p)
 
 void FileManager::place_cursor()
 {
-    if (editing_path) {
-        wmove(win, this->top_curseur, this->left_curseur);
-    }
+    if (editing_path)
+        main_engine.request_cursor(win, top_curseur, left_curseur);
 }
 
 

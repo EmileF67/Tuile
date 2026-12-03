@@ -368,6 +368,19 @@ App* Workspace::find_app(AppId id) {
     return app_manager->find(id);
 }
 
+
+std::optional<AppId> Workspace::find_app_id_by_window(WINDOW* window) const
+{
+    for (const auto& [id, app_window] : app_windows)
+    {
+        if (app_window == window)
+            return id;
+    }
+
+    return std::nullopt;
+}
+
+
 WINDOW* Workspace::app_window(AppId id) const {
     const auto it = app_windows.find(id);
     return it == app_windows.end() ? nullptr : it->second;
