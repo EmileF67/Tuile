@@ -4,9 +4,9 @@
 
 
 // répète une chaîne UTF-8 n fois
-static std::string repeatUtf8(const std::string& s, int n) {
+static std::string repeatUtf8(const char8_t* s, int n) {
     std::string out;
-    for (int i = 0; i < n; ++i) out += s;
+    for (int i = 0; i < n; ++i) out += *s;
     return out;
 }
 
