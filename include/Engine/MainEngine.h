@@ -63,10 +63,6 @@ class MainEngine {
         void handle_command_key(int key);
         void resolve_launcher_result();
 
-        // Position du curseur
-        int cursor_y;
-        int cursor_x;
-
         // Requête d'update de position du curseur
         std::optional<CursorRequest> cursor_request;
 

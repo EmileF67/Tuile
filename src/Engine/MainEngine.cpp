@@ -100,17 +100,26 @@ void MainEngine::request_cursor(WINDOW* window, int y, int x)
 
 void MainEngine::update_cursor()
 {
-    if (!cursor_request)
+    App* focused_app = workspace_manager->current().get_app_manager().focused_app();
+    const bool popup_wants_cursor = popup_type == PopupType::InputText;
+    const bool app_wants_cursor =
+        popup_type == PopupType::None &&
+        focused_app != nullptr &&
+        focused_app->wants_cursor();
+    const bool wants_cursor = popup_wants_cursor || app_wants_cursor;
+
+    curs_set(wants_cursor ? 1 : 0);
+
+    if (popup_type != PopupType::None || !app_wants_cursor || !cursor_request) {
+        cursor_request.reset();
         return;
+    }
 
-    int origin_y, origin_x;
-
+    int origin_y = 0;
+    int origin_x = 0;
     getbegyx(cursor_request->window, origin_y, origin_x);
 
-    cursor_y = origin_y + cursor_request->y;
-    cursor_x = origin_x + cursor_request->x;
-
-    setsyx(cursor_y, cursor_x);
+    setsyx(origin_y + cursor_request->y, origin_x + cursor_request->x);
 
     cursor_request.reset();
 }

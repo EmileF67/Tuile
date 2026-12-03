@@ -146,6 +146,24 @@ void VtParser::apply_sgr(const std::vector<int>& params)
 
 void VtParser::dispatch_csi(char cmd)
 {
+    if ((cmd == 'h' || cmd == 'l') &&
+        !csi_params.empty() && csi_params.front() == '?') {
+        std::size_t start = 1;
+        while (start <= csi_params.size()) {
+            const std::size_t end = csi_params.find(';', start);
+            const std::string mode = csi_params.substr(
+                start,
+                end == std::string::npos ? std::string::npos : end - start
+            );
+            if (std::atoi(mode.c_str()) == 25)
+                buf->set_cursor_visible(cmd == 'h');
+            if (end == std::string::npos)
+                break;
+            start = end + 1;
+        }
+        return;
+    }
+
     const std::vector<int> p = parse_params();
     const int row = buf->get_cursor_row();
     const int col = buf->get_cursor_col();
@@ -223,7 +241,7 @@ void VtParser::process_byte(unsigned char c)
         }
         if (c == '7') { saved_row = buf->get_cursor_row(); saved_col = buf->get_cursor_col(); reset_parser(); return; }
         if (c == '8') { buf->set_cursor(saved_row, saved_col); reset_parser(); return; }
-        if (c == 'c') { buf->clear(0, 0, buf->get_rows(), buf->get_cols()); buf->set_cursor(0, 0); cur_fg = 7; cur_bg = 0; cur_bold = false; reset_parser(); return; }
+        if (c == 'c') { buf->clear(0, 0, buf->get_rows(), buf->get_cols()); buf->set_cursor(0, 0); buf->set_cursor_visible(true); cur_fg = 7; cur_bg = 0; cur_bold = false; reset_parser(); return; }
         reset_parser();
         return;
     }

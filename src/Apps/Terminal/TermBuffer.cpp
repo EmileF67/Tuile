@@ -12,7 +12,7 @@ Cell blank_cell(short fg = 7, short bg = 0, bool bold = false)
 TermBuffer::TermBuffer(int row_count, int column_count)
     : rows(std::max(1, row_count)), cols(std::max(1, column_count)),
       grid(rows, std::vector<Cell>(cols, blank_cell())),
-      cursor_row(0), cursor_col(0)
+      cursor_row(0), cursor_col(0), cursor_visible(true)
 {
 }
 
@@ -37,10 +37,20 @@ int TermBuffer::get_cursor_col() const
     return cursor_col;
 }
 
+bool TermBuffer::is_cursor_visible() const
+{
+    return cursor_visible;
+}
+
 void TermBuffer::set_cursor(int r, int c)
 {
     cursor_row = std::clamp(r, 0, rows - 1);
     cursor_col = std::clamp(c, 0, cols - 1);
+}
+
+void TermBuffer::set_cursor_visible(bool visible)
+{
+    cursor_visible = visible;
 }
 
 void TermBuffer::scroll_up(int top, int bot)

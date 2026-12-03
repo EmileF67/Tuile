@@ -120,7 +120,6 @@ FileManager::FileManager(
     path_to_copy    = "";               // Le chemin à copier
     editor          = "nvim";            // L'éditeur défini par défaut
     msgbox.reset();                     // Va contenir toute instance de MessageBox
-    cursor_on       = false;            // Si le curseur est activé ou non
     aSpace          = true;             // Si on veut un expace en plus après l'icône
     display_icons   = true;             // Si on affiche les icônes
     display_perms   = false;            // Si on affiche les permissions de chaque élément
@@ -898,13 +897,6 @@ void FileManager::handle_key(int key)
         // --- Touche Slash ---
         else if (key == static_cast<int>('/')) {
             editing_path = !editing_path;
-            if (editing_path && !cursor_on) {
-                curs_set(1);
-                cursor_on = true;
-            } else {
-                curs_set(0);
-                cursor_on = false;
-            }
             if (editing_path) {
                 path_input = "";
             }

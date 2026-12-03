@@ -23,6 +23,9 @@ class Terminal : public App {
         void draw() override;
         void handle_key(int key) override;
         void resize(int rows, int cols) override;
+        bool wants_cursor() const noexcept override {
+            return buf != nullptr && buf->is_cursor_visible();
+        }
         // void toggle_focus();
         // WINDOW* get_win() const;
 };
