@@ -96,9 +96,9 @@ FileManager::FileManager(
       inner_left(0),
       inner_bottom(0),
       inner_right(0),
-      cwd(start_path_),                     // Le chemin vers de dossier actuel
       display_size(display_size_),
       display_dotfiles(display_dotfiles_),
+      cwd(start_path_),                     // Le chemin vers de dossier actuel
       msgbox(nullptr)
 {
     // On initialise chaque variable

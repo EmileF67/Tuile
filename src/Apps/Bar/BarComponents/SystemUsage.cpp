@@ -69,8 +69,8 @@ short SystemUsage::compute_percentage_color(short percentage)
 
 void SystemUsage::draw_cpu_data(int x)
 {
-    short percentage = extract_cpu_data();
-    char data[5];
+    short percentage = std::clamp(extract_cpu_data(), static_cast<short>(0), static_cast<short>(99));
+    char data[8];
     snprintf(data, sizeof(data), "%2d%%", percentage);
 
     short color = this->compute_percentage_color(percentage);
@@ -87,8 +87,8 @@ void SystemUsage::draw_cpu_data(int x)
 
 void SystemUsage::draw_gpu_data(int x)
 {
-    short percentage = extract_gpu_data();
-    char data[5];
+    short percentage = std::clamp(extract_gpu_data(), static_cast<short>(0), static_cast<short>(99));
+    char data[8];
     snprintf(data, sizeof(data), "%2d%%", percentage);
 
     short color = this->compute_percentage_color(percentage);
@@ -104,8 +104,8 @@ void SystemUsage::draw_gpu_data(int x)
 
 void SystemUsage::draw_ram_data(int x)
 {
-    short percentage = extract_ram_data();
-    char data[5];
+    short percentage = std::clamp(extract_ram_data(), static_cast<short>(0), static_cast<short>(99));
+    char data[8];
     snprintf(data, sizeof(data), "%2d%%", percentage);
 
     
@@ -123,8 +123,8 @@ void SystemUsage::draw_ram_data(int x)
 
 void SystemUsage::draw_swap_data(int x)
 {
-    short percentage = extract_swap_data();
-    char data[5];
+    short percentage = std::clamp(extract_swap_data(), static_cast<short>(0), static_cast<short>(99));
+    char data[8];
     snprintf(data, sizeof(data), "%2d%%", percentage);
 
 

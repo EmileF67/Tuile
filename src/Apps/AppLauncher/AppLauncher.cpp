@@ -39,12 +39,12 @@ void AppLauncher::draw() {
     int color = 0;
     for (std::size_t i = 0; i < apps.size(); i++) {
 
-        std::string line = "  " + static_cast<std::string>(toIcon(apps[i])) + static_cast<std::string>(toString(apps[i]));
+        std::string line = "  " + static_cast<std::string>(toIcon(apps[i])) + " " + static_cast<std::string>(toString(apps[i]));
         
         color = COLOR_UNSELECTED;
         if (i == i_selected) {
             color = COLOR_SELECTED;
-            line = "→ " + static_cast<std::string>(toIcon(apps[i])) + " " + static_cast<std::string>(toString(apps[i]));
+            line = "→ " + static_cast<std::string>(toIcon(apps[i])) + "  " + static_cast<std::string>(toString(apps[i]));
         }
         
         wattron(win, COLOR_PAIR(color));
