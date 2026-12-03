@@ -19,6 +19,15 @@ using Choices = std::pair<Choice, Choice>;
 class AppFactory;
 class WorkspaceManager;
 
+
+
+typedef struct CursorRequest {
+    WINDOW* window;
+    int y;
+    int x;
+} CursorRequest ;
+
+
 class MainEngine {
     private:
         WINDOW* stdscr;
@@ -53,7 +62,9 @@ class MainEngine {
 
         void handle_command_key(int key);
         void resolve_launcher_result();
-            
+
+        // Requête d'update de position du curseur
+        std::optional<CursorRequest> cursor_request;
 
     public :
         // Workspace Manager
@@ -80,6 +91,9 @@ class MainEngine {
         void poll();
 
         void load_bar_modules(WINDOW* stdscr);
+
+        void request_cursor(WINDOW* window, int y, int x);
+        void update_cursor();
 
         // $==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
         // $ Popups 
@@ -113,5 +127,9 @@ class MainEngine {
         // Permet de remettre à 0 les status de popup
         void reset_popups();
 };
+
+
+
+
 
 #endif // MAINENGINE_H

@@ -9,21 +9,30 @@ package Engine_ {
     class MainEngine {
         - stdscr : WINDOW* <<borrowed>>
         - is_linux_console : bool
-        - rows : int <<global terminal size>>
-        - cols : int <<global terminal size>>
+        - rows : int
+        - cols : int
         - display_bar : bool
         - popup_type : PopupType
         - popup_info : std::unique_ptr<PopupInfo>
         - popup_input_text : std::unique_ptr<PopupInputText>
         - popup_double_choices : std::unique_ptr<PopupDoubleChoices>
         - bar : std::unique_ptr<Bar>
-        - app_factory : std::unique_ptr<AppFactory>
-        - workspace_manager : std::unique_ptr<WorkspaceManager>
-        + MainEngine(stdscr : WINDOW*, is_linux_console : bool)
+        - start_path : std::filesystem::path
+        - command_mode : bool
+        - launcher_app_id : std::optional<AppId>
+        - app_factory : const std::unique_ptr<AppFactory>
+        - std::optional<CursorRequest> cursor_request;
+        + workspace_manager : std::unique_ptr<WorkspaceManager>
+        + MainEngine(stdscr : WINDOW*, is_linux_console : bool, start_path : std::filesystem::path = current_path())
         + ~MainEngine()
+        - handle_command_key(key : int) : void
+        - resolve_launcher_result() : void
+        + new_window() : WINDOW*
         + refresh_all_and_update() : void
         + detect_resizing() : bool
         + global_handle_key(key : int) : bool
+        + handle_key(key : int) : void
+        + poll() : void
         + load_bar_modules(stdscr : WINDOW*) : void
         + create_info_popup(label : std::string) : void
         + create_input_popup(label : std::string) : void
@@ -35,12 +44,20 @@ package Engine_ {
         + draw_popup() : void
         + draw_bar() : void
         + reset_popups() : void
+        + void request_cursor(WINDOW* window, int y, int x);
+        + void update_cursor();
     }
 
-    enum BarArea {
+    enum BarArea <<enum>> {
         Left
         Middle
         Right
+    }
+
+    struct CursorRequest <<struct>> {
+        WINDOW* window;
+        int y;
+        int x;
     }
 }
 
@@ -101,7 +118,7 @@ package UI_widgets_ {
         + MessageBox(win : WINDOW*, message : const std::string&, is_linux_console : bool)
         + draw() : void
         + handle_key(key : int) : void
-        + is_entered() : bool
+        + is_entered() const : bool
         - split_text(taille_max : size_t) : std::vector<std::string>
     }
 }
@@ -113,7 +130,7 @@ package UI_widgets_ {
 
 package Popup_ {
 
-    enum PopupType {
+    enum PopupType <<enum>> {
         None
         Info
         InputText
@@ -223,7 +240,7 @@ package Apps_.Bar_ {
         - draw_timedate(x : int) : void
     }
 
-    enum DrawType {
+    enum DrawType <<enum>> {
         Time
         Date
         DateTime
@@ -245,14 +262,14 @@ package Apps_.Bar_ {
         - draw_swap_data(x : int) : void
     }
 
-    enum DataType {
+    enum DataType <<enum>> {
         Cpu
         Gpu
         Ram
         Swap
     }
 
-    enum UsagePercentageColor {
+    enum UsagePercentageColor <<enum>> {
         Bleu = 0
         Cyan = 20
         Vert = 40
@@ -301,11 +318,13 @@ package Apps_.FileManager_ {
         - clipboard : Clipboard
         - top_curseur : int
         - left_curseur : int
-        + FileManager(mEngine : MainEngine&, config : const FileManagerLaunchConfig&)
+        - loop_counter : int
+        + FileManager(main_engine : MainEngine&, win : WINDOW*, is_linux_console : bool, start_path : const std::string&, display_size : bool, display_dotfiles : bool)
         + ~FileManager()
         + <<override>> draw() : void
         + <<override>> handle_key(key : int) : void
-        + resize(rows : int, cols : int) : void
+        + <<override>> poll() : void
+        + <<override>> resize(rows : int, cols : int) : void
         + refresh_entries() : void
         + get_cwd() : std::string
         + is_editing_path() : bool
@@ -331,7 +350,7 @@ package Apps_.FileManager_ {
         + permissions : std::string
     }
 
-    enum ClipboardMode {
+    enum ClipboardMode <<enum>> {
         None
         Copy
         Cut
@@ -345,8 +364,8 @@ package Apps_.FileManager_ {
         + mode : ClipboardMode
         + items : std::unordered_set<std::filesystem::path>
         + clear() : void
-        + empty() : bool
-        + contains(item : const std::filesystem::path&) : bool
+        + empty() const : bool
+        + contains(item : const std::filesystem::path&) const : bool
         + toggle(item : const std::filesystem::path&) : void
     }
 }
@@ -363,11 +382,11 @@ package Apps_.Terminal_ {
         - pty : std::unique_ptr<Pty>
         - buf : std::unique_ptr<TermBuffer>
         - parser : std::unique_ptr<VtParser>
-        + Terminal(main_engine : MainEngine&, config : const TerminalLaunchConfig&)
-        + poll() : void
-        + draw() : void
-        + handle_key(key : int) : void
-        + resize(rows : int, cols : int) : void
+        + Terminal(main_engine : MainEngine&, win : WINDOW*, is_linux_console : bool, shell : const std::string& = "/bin/zsh")
+        + <<override>> poll() : void
+        + <<override>> draw() : void
+        + <<override>> handle_key(key : int) : void
+        + <<override>> resize(rows : int, cols : int) : void
     }
 
 
@@ -439,7 +458,7 @@ package Apps_.Terminal_ {
     }
 
 
-    enum State {
+    enum State <<enum>> {
         Ground
         Escape
         CsiEntry
@@ -470,21 +489,27 @@ package Apps_.AppLauncher_ {
         - scroll_offset : std::size_t
         - apps : std::vector<Apps>
         - cadre : Cadre
+        - result : std::optional<AppLauncherResult>
         + AppLauncher(main_engine_ : MainEngine&, win_ : WINDOW*, is_linux_console_ : bool)
-        + draw() : void
-        + handle_key(key : int) : void
-        + build_launch_request(app : Apps) : LaunchRequest
-        + launch(request : const LaunchRequest&) : void
+        + <<override>> draw() : void
+        + <<override>> handle_key(key : int) : void
+        + <<override>> resize(rows : int, cols : int) : void
+        + take_result() : std::optional<AppLauncherResult>
     }
 
-    enum Apps {
+    enum Apps <<enum>> {
         FileManager
         Terminal
     }
 
-    class Apps_Utils <<utility>> {
-        + toString(app : Apps) : std::string_view
-        + toIcon(app : Apps) : std::string_view
+    enum AppLauncherResultKind <<enum>> {
+        Cancelled
+        Selected
+    }
+
+    struct AppLauncherResult {
+        + kind : AppLauncherResultKind
+        + app : Apps
     }
 }
 
@@ -492,19 +517,27 @@ package Apps_.AppLauncher_ {
 
 package Engine_.Workspaces_ {
     class WorkspaceManager {
+        - main_engine : MainEngine&
         - workspaces : std::vector<std::unique_ptr<Workspace>>
         - active_workspace_id : std::optional<WorkspaceId>
         - app_factory : AppFactory&
-        + WorkspaceManager(app_factory : AppFactory&)
+        + WorkspaceManager(main_engine : MainEngine&, app_factory : AppFactory&)
         + create_workspace() : WorkspaceId
-        + remove_workspace(id : WorkspaceId) : bool
         + switch_to(id : WorkspaceId) : bool
         + current() : Workspace&
         + current() const : const Workspace&
+        + current_id() const : WorkspaceId
         + draw_current() : void
         + handle_key(key : int) : void
+        + poll_all() : void
+        + focus_direction(key : int) : bool
+        + close_focused_app() : bool
+        + remove_current_app(id : AppId) : bool
+        + find_current_app(id : AppId) : App*
         + relayout_current(rows : int, cols : int) : void
         + launch(request : const LaunchRequest&) : AppId
+        + launch(app : std::unique_ptr<App>) : AppId
+        + replace_current_app(id : AppId, request : const LaunchRequest&) : bool
         + move_app(app_id : AppId, from_id : WorkspaceId, to_id : WorkspaceId) : bool
     }
 
@@ -514,17 +547,23 @@ package Engine_.Workspaces_ {
         - app_windows : std::unordered_map<AppId, WINDOW*> <<owned; delwin>>
         - app_manager : std::unique_ptr<AppManager>
         - layout : WindowsNode
-        + Workspace(stdscr : WINDOW*, id : WorkspaceId)
+        + Workspace(win : WINDOW*, id : WorkspaceId)
         + ~Workspace()
         + relayout(rows : int, cols : int) : void
         + draw() : void
         + handle_key(key : int) : void
-        + app_manager() : AppManager&
+        + poll() : void
+        + focus_direction(key : int) : bool
+        + get_app_manager() : AppManager&
+        + find_app(id : AppId) : App*
+        + find_app_id_by_window(WINDOW* window) const : std::optional<AppId>
+        + app_window(id : AppId) const : WINDOW*
         + add_app(app : std::unique_ptr<App>) : AppId
+        + replace_app(id : AppId, app : std::unique_ptr<App>) : bool
         + remove_app(id : AppId) : std::unique_ptr<App>
     }
 
-    enum SplitOrientation {
+    enum SplitOrientation <<enum>> {
         Vertical
         Horizontal
     }
@@ -542,18 +581,22 @@ package Engine_.Workspaces_ {
     class AppManager {
         - apps : std::unordered_map<AppId, std::unique_ptr<App>>
         - focused_app_id : AppId
+        - next_id : AppId
         + AppManager()
         + add(app : std::unique_ptr<App>) : AppId
+        + replace(id : AppId, app : std::unique_ptr<App>) : std::unique_ptr<App>
         + remove(id : AppId) : std::unique_ptr<App>
         + find(id : AppId) : App*
         + focused_app() : App*
+        + focused_id() const noexcept : AppId
+        + set_focus(id : AppId) noexcept : bool
         + draw_all() : void
         + handle_key(key : int) : void
         + poll() : void
     }
 
     struct TerminalLaunchConfig {
-        + shell : std::string = "/bin/zsh"
+        + shell : std::string
     }
 
     struct FileManagerLaunchConfig {
@@ -572,6 +615,7 @@ package Engine_.Workspaces_ {
     struct LaunchRequest {
         + type : Apps
         + config : std::variant<TerminalLaunchConfig, FileManagerLaunchConfig>
+        + win : WINDOW*
     }
 
     class WorkspaceId <<using>>
@@ -580,14 +624,17 @@ package Engine_.Workspaces_ {
 
 package Apps_ {
     class App {
-        # engine : MainEngine&
+        # main_engine : MainEngine&
         # win : WINDOW* <<non-owning>>
         # is_linux_console : bool
+        + App(main_engine : MainEngine&, win : WINDOW*, is_linux_console : bool)
         + <<virtual>> ~App()
         + <<virtual>> draw() : void
         + <<virtual>> handle_key(key : int) : void
+        + <<virtual>> poll() : void
         + <<virtual>> resize(rows : int, cols : int) : void
         + set_window(win : WINDOW*) noexcept : void
+        + get_window() const noexcept : WINDOW*
     }
 }
 
@@ -603,17 +650,18 @@ Terminal --|> App
 
 MainEngine "1" *-- "1" WorkspaceManager
 MainEngine "1" *-- "1" AppFactory
-MainEngine "1" *-- "1" PopupInfo
-MainEngine "1" *-- "1" PopupInputText
-MainEngine "1" *-- "1" PopupDoubleChoices
+MainEngine "1" *-- "0..1" PopupInfo
+MainEngine "1" *-- "0..1" PopupInputText
+MainEngine "1" *-- "0..1" PopupDoubleChoices
 MainEngine "1" *-- "1" Bar
 
 WorkspaceManager "1" *-- "0..*" Workspace
 Workspace "1" *-- "1" AppManager
+Workspace "1" *-- "1" WindowsNode : layout
 AppManager "1" *-- "0..*" App
-WorkspaceManager ..> AppFactory
+WorkspaceManager --> AppFactory
 WorkspaceManager ..> LaunchRequest
-Workspace ..> AppManager : layout and dispatch
+WorkspaceManager --> MainEngine
 AppFactory --> MainEngine
 
 Bar "1" *-- "0..*" Module
@@ -624,17 +672,18 @@ PopupInfo --|> Popup
 PopupInputText --|> Popup
 PopupDoubleChoices --|> Popup
 
-PopupInputText --> Input
-MessageBox --> Cadre
-Bar --> Cadre
+PopupInputText *-- Input
+Popup *-- Cadre
+MessageBox *-- Cadre
+Bar *-- Cadre
 AppLauncher *-- Cadre
 AppLauncher --> Apps
-AppLauncher ..> WorkspaceManager : launch request
-AppLauncher ..> LaunchRequest
-AppLauncher ..> Apps_Utils
+AppLauncher ..> AppLauncherResult
 
 App --> MainEngine
-FileManager --> MessageBox
+MainEngine ..> AppLauncher : opens and resolves result
+MainEngine ..> LaunchRequest
+FileManager *-- MessageBox
 
 FileManager --> Clipboard
 FileManager --> EntryDisplay
@@ -656,34 +705,5 @@ class string_utils <<namespace>> {
 }
 
 Popup ..> string_utils
-
-note right of Workspace
-  Owns the workspace window and
-  application display windows.
-  Exact parent/per-application
-  window arrangement is undecided.
-end note
-
-note right of WorkspaceManager
-  Behavior when removing the last
-  workspace is undecided. current()
-  requires an active workspace.
-end note
-
-note bottom of AppManager
-  Focus ownership and polling of
-  inactive workspaces are undecided.
-end note
-
-note bottom of AppFactory
-  Reject inconsistent type/config pairs.
-  Exact construction-failure handling
-  is undecided.
-end note
-
-note bottom of Terminal
-  Confirm propagation of resize to
-  the virtual terminal and PTY.
-end note
 
 @enduml

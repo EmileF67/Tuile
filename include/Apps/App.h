@@ -21,6 +21,7 @@ class App {
         virtual void handle_key(int key) = 0;
         virtual void poll() {}
         virtual void resize(int rows, int cols) = 0;
+        virtual bool wants_cursor() const noexcept { return false; }
 
         void set_window(WINDOW* win_) noexcept { win = win_; }
         WINDOW* get_window() const noexcept { return win; }

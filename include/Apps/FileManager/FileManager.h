@@ -100,7 +100,6 @@ class FileManager : public App {
         std::string path_to_copy;
         std::string editor;
         std::unique_ptr<MessageBox> msgbox;
-        bool cursor_on;
         bool aSpace;
         bool display_icons;
         bool display_perms;
@@ -132,6 +131,7 @@ class FileManager : public App {
 
         // Permet de redéfinir les dimenssions de l'app
         void resize(int rows, int cols) override;
+        bool wants_cursor() const noexcept override { return editing_path; }
 
         // Génération de la liste des entrée du cwd
         void refresh_entries();

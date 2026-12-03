@@ -34,6 +34,7 @@ class Workspace {
 
         AppManager& get_app_manager();
         App* find_app(AppId id);
+        std::optional<AppId> find_app_id_by_window(WINDOW* window) const;
         WINDOW* app_window(AppId id) const;
 
         AppId add_app(std::unique_ptr<App> app);

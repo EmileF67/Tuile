@@ -89,16 +89,15 @@ void Terminal::draw()
         }
     }
 
-    // if (focused) {
-    //     const int cursor_row = buf->get_cursor_row();
-    //     const int cursor_col = buf->get_cursor_col();
-    //     if (cursor_row >= 0 && cursor_row < rows &&
-    //         cursor_col >= 0 && cursor_col < cols) {
-    //         wattron(win, A_REVERSE);
-    //         mvwaddnwstr(win, cursor_row, cursor_col, &buf->at(cursor_row, cursor_col).ch, 1);
-    //         wattroff(win, A_REVERSE);
-    //     }
+    const int cursor_row = buf->get_cursor_row();
+    const int cursor_col = buf->get_cursor_col();
+    // if (cursor_row >= 0 && cursor_row < rows &&
+    //     cursor_col >= 0 && cursor_col < cols) {
+    //     wattron(win, A_REVERSE);
+    //     mvwaddnwstr(win, cursor_row, cursor_col, &buf->at(cursor_row, cursor_col).ch, 1);
+    //     wattroff(win, A_REVERSE);
     // }
+    main_engine.request_cursor(win, cursor_row, cursor_col);
     wnoutrefresh(win);
 }
 

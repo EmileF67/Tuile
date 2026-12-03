@@ -11,6 +11,7 @@ class TermBuffer {
         std::vector<std::vector<Cell>> grid;
         int cursor_row;
         int cursor_col;
+        bool cursor_visible;
 
     public :
         TermBuffer(int row_count = 24, int column_count = 80);
@@ -21,9 +22,11 @@ class TermBuffer {
 
         int get_cursor_row() const;
         int get_cursor_col() const;
+        bool is_cursor_visible() const;
 
 
         void set_cursor(int r, int c);
+        void set_cursor_visible(bool visible);
         void scroll_up(int top, int bot);
         void resize(int rown, int cols);
         void clear(int r, int c, int row_count, int column_count,

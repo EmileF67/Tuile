@@ -66,44 +66,6 @@ void MainEngine::load_bar_modules(WINDOW* stdscr)
     bar->ajout_module(std::move(su3), BarArea::Right);
 }
 
-// WINDOW* MainEngine::new_window(const std::string& name)
-// {
-//     if (windows.size() >= MAX_DISPLAYED_WINDOWS)
-//         return nullptr;
-
-//     // Mise à jour layout AVANT création
-//     update_layout();
-
-//     int h = rows;
-//     int w = cols;
-//     int y = 0;
-//     int x = 0;
-
-//     // [TODO] Diviser par windows.size()+1 pour répartir la taille équitablement
-//     // if (windows.size() == 1) {
-//     //     w = cols / 2;
-//     //     x = cols / 2;
-//     // }
-
-//     int num_windows = static_cast<int>(windows.size());
-//     w = (num_windows == 0) ? cols : cols / num_windows;
-//     x = (num_windows == 0) ? 0    : (cols / num_windows) * num_windows;
-
-//     if (display_bar) {
-//         h -= 3;
-//         y += 3;
-//     }
-    
-    
-//     WINDOW* win = newwin(h, w, y, x);
-//     windows.push_back(win);
-//     window_names.push_back(name);
-    
-//     // Recalcul complet après ajout
-//     update_layout();
-
-//     return win;
-// }
 
 WINDOW* MainEngine::new_window()
 {
@@ -119,88 +81,49 @@ WINDOW* MainEngine::new_window()
     return win;
 }
 
-// void MainEngine::update_layout()
-// {
-//     if (display_bar) {
-//         this->load_bar_modules(stdscr);
-//     }
 
-//     if (windows.empty())
-//         return;
+void MainEngine::request_cursor(WINDOW* window, int y, int x)
+{
+    Workspace& workspace = workspace_manager->current();
 
-//     getmaxyx(stdscr, rows, cols);
+    auto app_id = workspace.find_app_id_by_window(window);
 
-//     // Si je met pas ça, c'est pas beau, allez savoir...
-//     if (cols % 2 == 1) {
-//         cols -= 1;
-//     }
+    if (!app_id)
+        return;
 
-//     for (size_t i = 0; i < windows.size(); ++i) {
-//         int new_h = rows;
-//         int new_w = cols;
-//         int new_y = 0;
-//         int new_x = 0;
+    if (workspace.get_app_manager().focused_id() != *app_id)
+        return;
 
-//         // if (windows.size() == 2) {
-//         //     new_w = cols / 2;
-//         //     new_x = (i == 0) ? 0 : cols / 2;
-//         // }
-        
-//         int num_windows = static_cast<int>(windows.size());
-//         // new_w = cols / num_windows - 1;
-//         // new_x = (cols / num_windows) * i;
-//         new_w = (num_windows == 0) ? cols : cols / num_windows;
-//         new_x = (num_windows == 0) ? 0    : (cols / num_windows) * i;
+    cursor_request = CursorRequest{window, y, x};
+}
 
-//         if (display_bar) {
-//             new_h -= 3;
-//             new_y += 3;
-//         }
 
-//         wresize(windows[i], new_h, new_w);
-//         mvwin(windows[i], new_y, new_x);
-//         werase(windows[i]);
-//     }
+void MainEngine::update_cursor()
+{
+    App* focused_app = workspace_manager->current().get_app_manager().focused_app();
+    const bool popup_wants_cursor = popup_type == PopupType::InputText;
+    const bool app_wants_cursor =
+        popup_type == PopupType::None &&
+        focused_app != nullptr &&
+        focused_app->wants_cursor();
+    const bool wants_cursor = popup_wants_cursor || app_wants_cursor;
 
-//     if (popup_type != PopupType::None) {
-//         switch (popup_type) {
-//             case PopupType::Info : {
-//                 this->popup_info = std::make_unique<PopupInfo>(
-//                     stdscr,
-//                     popup_info->label,
-//                     is_linux_console
-//                 );
-//                 break;
-//             }
-    
-//             case PopupType::InputText : {
-//                 std::string old_text = popup_input_text->get_text();
-//                 this->popup_input_text = std::make_unique<PopupInputText>(
-//                     stdscr,
-//                     popup_input_text->label,
-//                     is_linux_console
-//                 );
-//                 popup_input_text->get_input()->set_text(old_text);
-//                 break;
-//             }
-    
-//             case PopupType::DoubleChoices : {
-//                 short old_indice = popup_double_choices->get_selected();
-//                 this->popup_double_choices = std::make_unique<PopupDoubleChoices>(
-//                     stdscr,
-//                     popup_double_choices->label,
-//                     popup_double_choices->get_choices(),
-//                     is_linux_console
-//                 );
-//                 popup_double_choices->set_selected(old_indice);
-//                 break;
-//             }
-    
-//             default :
-//                 break;
-//         }
-//     }
-// }
+    curs_set(wants_cursor ? 1 : 0);
+
+    if (popup_type != PopupType::None || !app_wants_cursor || !cursor_request) {
+        cursor_request.reset();
+        return;
+    }
+
+    int origin_y = 0;
+    int origin_x = 0;
+    getbegyx(cursor_request->window, origin_y, origin_x);
+
+    setsyx(origin_y + cursor_request->y, origin_x + cursor_request->x);
+
+    cursor_request.reset();
+}
+
 
 void MainEngine::refresh_all_and_update()
 {
@@ -235,6 +158,7 @@ void MainEngine::refresh_all_and_update()
             break;
     }
     
+    update_cursor();
 
     doupdate();
 }
