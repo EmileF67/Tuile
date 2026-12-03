@@ -40,14 +40,24 @@ Terminal::Terminal(MainEngine& main_engine_, WINDOW* win_, bool is_linux_console
     : App(main_engine_, win_, is_linux_console_),
       rows(1),
       cols(1),
+      row_offset(0),
+      col_offset(0),
       pty(std::make_unique<Pty>()),
       buf(std::make_unique<TermBuffer>(rows, cols)),
       parser(std::make_unique<VtParser>(*buf))
 {
+    int window_rows = 1;
+    int window_cols = 1;
     if (win != nullptr)
-        getmaxyx(win, rows, cols);
-    rows = std::max(1, rows);
-    cols = std::max(1, cols);
+        getmaxyx(win, window_rows, window_cols);
+
+    const bool can_draw_frame = window_rows >= 3 && window_cols >= 4;
+    row_offset = can_draw_frame ? 1 : 0;
+    col_offset = can_draw_frame ? 1 : 0;
+    if (can_draw_frame)
+        cadre = Cadre(win, {0, 0}, {window_rows - 1, window_cols - 1}, is_linux_console);
+    rows = std::max(1, window_rows - (can_draw_frame ? 2 : 0));
+    cols = std::max(1, window_cols - (can_draw_frame ? 3 : 0));
     buf->resize(rows, cols);
     pty->spawn(rows, cols, shell);
 }
@@ -76,6 +86,9 @@ void Terminal::draw()
         return;
 
     werase(win);
+    if (row_offset != 0 && col_offset != 0)
+        cadre.draw();
+
     const bool use_colors = has_colors() && COLORS >= 256 && COLOR_PAIRS > 84;
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; col < cols; ++col) {
@@ -85,7 +98,7 @@ void Terminal::draw()
                               (cell.bold ? A_BOLD : A_NORMAL));
             else
                 wattrset(win, cell.bold ? A_BOLD : A_NORMAL);
-            mvwaddnwstr(win, row, col, &cell.ch, 1);
+            mvwaddnwstr(win, row + row_offset, col + col_offset, &cell.ch, 1);
         }
     }
 
@@ -97,7 +110,7 @@ void Terminal::draw()
     //     mvwaddnwstr(win, cursor_row, cursor_col, &buf->at(cursor_row, cursor_col).ch, 1);
     //     wattroff(win, A_REVERSE);
     // }
-    main_engine.request_cursor(win, cursor_row, cursor_col);
+    main_engine.request_cursor(win, cursor_row + row_offset, cursor_col + col_offset);
     wnoutrefresh(win);
 }
 
@@ -131,10 +144,17 @@ void Terminal::handle_key(int key)
 
 void Terminal::resize(int row_count, int column_count)
 {
-    rows = std::max(1, row_count);
-    cols = std::max(1, column_count);
     if (win != nullptr)
-        wresize(win, rows, cols);
+        wresize(win, row_count, column_count);
+
+    const bool can_draw_frame = row_count >= 3 && column_count >= 4;
+    row_offset = can_draw_frame ? 1 : 0;
+    col_offset = can_draw_frame ? 1 : 0;
+    if (can_draw_frame)
+        cadre = Cadre(win, {0, 0}, {row_count - 1, column_count - 1}, is_linux_console);
+
+    rows = std::max(1, row_count - (can_draw_frame ? 2 : 0));
+    cols = std::max(1, column_count - (can_draw_frame ? 3 : 0));
     if (buf != nullptr)
         buf->resize(rows, cols);
     if (parser != nullptr && buf != nullptr)

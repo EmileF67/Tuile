@@ -7,11 +7,15 @@
 #include "Apps/Terminal/VtParser.h"
 #include <string>
 #include "Apps/App.h"
+#include "Engine/Components/Cadre.h"
 
 class Terminal : public App {
     private:
         int rows;
         int cols;
+        int row_offset;
+        int col_offset;
+        Cadre cadre;
         // bool focused;
         std::unique_ptr<Pty> pty;
         std::unique_ptr<TermBuffer> buf;

@@ -379,6 +379,9 @@ package Apps_.Terminal_ {
     class Terminal {
         - rows : int
         - cols : int
+        - row_offset : int
+        - col_offset : int
+        - cadre : Cadre
         - pty : std::unique_ptr<Pty>
         - buf : std::unique_ptr<TermBuffer>
         - parser : std::unique_ptr<VtParser>
@@ -476,6 +479,7 @@ package Apps_.Terminal_ {
     Terminal *-- Pty
     Terminal *-- TermBuffer
     Terminal *-- VtParser
+    Terminal *-- Cadre
 
     TermBuffer *-- Cell
     VtParser --> TermBuffer

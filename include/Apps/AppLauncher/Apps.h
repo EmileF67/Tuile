@@ -32,7 +32,20 @@ inline std::string_view toIcon(Apps app)
             return ">_";
     }
 
-    return "?";
+    return "? ";
+}
+
+inline std::string_view toTextIcon(Apps app)
+{
+    switch (app) {
+        case Apps::FileManager:
+            return "FM";
+        
+        case Apps::Terminal:
+            return ">_";
+    }
+
+    return "? ";
 }
 
 

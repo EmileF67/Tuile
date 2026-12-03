@@ -9,12 +9,12 @@
 #include "Engine/System.h"
 
 namespace {
-std::atomic<bool> stop_requested{false};
+    std::atomic<bool> stop_requested{false};
 
-void handle_sigint(int)
-{
-    stop_requested = true;
-}
+    void handle_sigint(int)
+    {
+        stop_requested = true;
+    }
 }
 
 #define COLOR_GREY 8
@@ -50,6 +50,7 @@ int main(int argc, char** argv)
         init_pair(11, COLOR_BLACK,  COLOR_WHITE);
         init_pair(12, COLOR_RED,    -1);
         init_pair(20, COLOR_WHITE,  -1);
+        // init_pair(13, COLOR_MAGENTA, -1);
     }
 
     const std::filesystem::path start_path = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path();
