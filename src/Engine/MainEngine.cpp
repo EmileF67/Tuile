@@ -4,6 +4,7 @@
 #include "Engine/WorkspaceManager/WorkspaceManager.h"
 #include "Apps/Bar/BarComponents/DateTime.h"
 #include "Apps/Bar/BarComponents/SystemUsage.h"
+#include "Apps/Bar/BarComponents/Workspaces.h"
 #include "Apps/AppLauncher/AppLauncher.h"
 #include <algorithm>
 #include <ncurses.h>
@@ -11,6 +12,8 @@
 #include <utility>
 
 #define MAX_DISPLAYED_WINDOWS 10
+#define NUMBER_OF_INITIAL_WORKSPACES 9
+#define WORKSPACES_SPACED true
 
 MainEngine::MainEngine(
     WINDOW* stdscr_,
@@ -32,7 +35,13 @@ MainEngine::MainEngine(
     if (display_bar) {
         this->load_bar_modules(stdscr_);
     }
-    workspace_manager->create_workspace();
+
+    // Create Workspaces
+    for (int i = 0; i < NUMBER_OF_INITIAL_WORKSPACES; i++) {
+        workspace_manager->create_workspace();
+    }
+    
+    workspace_manager->switch_to(0);
 }
 
 MainEngine::~MainEngine() = default;
@@ -64,6 +73,12 @@ void MainEngine::load_bar_modules(WINDOW* stdscr)
     // Ram
     std::unique_ptr<SystemUsage> su3 = std::make_unique<SystemUsage>(DataType::Swap);
     bar->ajout_module(std::move(su3), BarArea::Right);
+
+    // ---
+
+    // Workspaces
+    std::unique_ptr<Workspaces> ws = std::make_unique<Workspaces>(*this->workspace_manager, WORKSPACES_SPACED);
+    bar->ajout_module(std::move(ws), BarArea::Middle);
 }
 
 

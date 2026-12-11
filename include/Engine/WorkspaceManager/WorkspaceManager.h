@@ -6,6 +6,8 @@
 #include <vector>
 #include <optional>
 #include "Engine/WorkspaceManager/Workspace.h"
+#include "Engine/WorkspaceManager/WorkspaceObserver.h"
+#include <algorithm>
 // #include "Engine/"       LaunchRequest
 
 
@@ -24,6 +26,8 @@ class WorkspaceManager {
         std::vector<std::unique_ptr<Workspace>> workspaces;
         std::optional<WorkspaceId> active_workspace_id;
 
+        std::vector<WorkspaceObserver*> observers;
+
     public:
         WorkspaceManager(MainEngine& main_engine_, AppFactory& app_factory_);
 
@@ -33,10 +37,14 @@ class WorkspaceManager {
 
         bool switch_to(WorkspaceId id);
 
+        void subscribe(WorkspaceObserver& observer);
+        void unsubscribe(WorkspaceObserver& observer);
+
         Workspace& current();
 
         const Workspace& current() const;
         WorkspaceId current_id() const;
+        std::size_t get_number_of_workspaces() const;
 
         void draw_current();
 
@@ -54,6 +62,9 @@ class WorkspaceManager {
         bool replace_current_app(AppId id, const LaunchRequest& request);
 
         bool move_app(AppId appid, WorkspaceId from_id, WorkspaceId to_id);
+
+    private:
+        void notify_active_workspace_changed(WorkspaceId id);
 };
 
 

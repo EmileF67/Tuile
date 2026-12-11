@@ -39,8 +39,26 @@ bool WorkspaceManager::switch_to(WorkspaceId id) {
 
     while (workspaces.size() <= static_cast<std::size_t>(id))
         create_workspace();
+
     active_workspace_id = id;
+    this->notify_active_workspace_changed(id);
+    
     return true;
+}
+
+
+void WorkspaceManager::subscribe(WorkspaceObserver& observer) {
+    observers.push_back(&observer);
+}   
+
+void WorkspaceManager::unsubscribe(WorkspaceObserver& observer) {
+    observers.erase(std::remove(observers.begin(), observers.end(), &observer), observers.end());
+}
+
+void WorkspaceManager::notify_active_workspace_changed(WorkspaceId id) {
+    for (auto observer : observers) {
+        observer->on_active_workspace_changed(id);
+    }
 }
 
 
@@ -63,6 +81,11 @@ WorkspaceId WorkspaceManager::current_id() const {
     if (!active_workspace_id.has_value())
         throw std::runtime_error("Aucun workspace actif !");
     return *active_workspace_id;
+}
+
+
+std::size_t WorkspaceManager::get_number_of_workspaces() const {
+    return workspaces.size();
 }
 
 

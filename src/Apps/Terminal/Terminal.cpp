@@ -104,12 +104,7 @@ void Terminal::draw()
 
     const int cursor_row = buf->get_cursor_row();
     const int cursor_col = buf->get_cursor_col();
-    // if (cursor_row >= 0 && cursor_row < rows &&
-    //     cursor_col >= 0 && cursor_col < cols) {
-    //     wattron(win, A_REVERSE);
-    //     mvwaddnwstr(win, cursor_row, cursor_col, &buf->at(cursor_row, cursor_col).ch, 1);
-    //     wattroff(win, A_REVERSE);
-    // }
+
     main_engine.request_cursor(win, cursor_row + row_offset, cursor_col + col_offset);
     wnoutrefresh(win);
 }
@@ -162,13 +157,3 @@ void Terminal::resize(int row_count, int column_count)
     if (pty != nullptr)
         pty->resize(rows, cols);
 }
-
-// void Terminal::toggle_focus()
-// {
-//     focused = !focused;
-// }
-
-// WINDOW* Terminal::get_win() const
-// {
-//     return win;
-// }

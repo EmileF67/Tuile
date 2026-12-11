@@ -7,7 +7,8 @@
 
 
 SystemUsage::SystemUsage(DataType datatype_)
-    : Module(REFRESH_TIME_SYSTEMUSAGE, SIZE_OF_SYSTEM_USAGE), datatype(datatype_)
+    : Module(REFRESH_TIME_SYSTEMUSAGE, SIZE_OF_SYSTEM_USAGE),
+      datatype(datatype_)
 {
 
 }
