@@ -6,6 +6,10 @@
 
 package Engine_ {
 
+    class System <<static>> {
+        + {static} isLinuxConsole() : bool
+    }
+
     class MainEngine {
         - stdscr : WINDOW* <<borrowed>>
         - is_linux_console : bool
@@ -21,7 +25,7 @@ package Engine_ {
         - command_mode : bool
         - launcher_app_id : std::optional<AppId>
         - app_factory : const std::unique_ptr<AppFactory>
-        - std::optional<CursorRequest> cursor_request;
+        - cursor_request : std::optional<CursorRequest>
         + workspace_manager : std::unique_ptr<WorkspaceManager>
         + MainEngine(stdscr : WINDOW*, is_linux_console : bool, start_path : std::filesystem::path = current_path())
         + ~MainEngine()
@@ -296,6 +300,7 @@ package Apps_.Bar_ {
         + ~Workspaces()
         + on_active_workspace_changed(id : WorkspaceId) : void
         + <<override>> draw(int x) : void
+        - build_line() : std::string
     }
 }
 
@@ -332,7 +337,6 @@ package Apps_.FileManager_ {
         - path_to_copy : std::string
         - editor : std::string
         - msgbox : std::unique_ptr<MessageBox>
-        - cursor_on : bool
         - aSpace : bool
         - display_icons : bool
         - display_perms : bool
@@ -346,11 +350,10 @@ package Apps_.FileManager_ {
         + <<override>> handle_key(key : int) : void
         + <<override>> poll() : void
         + <<override>> resize(rows : int, cols : int) : void
+        + <<override>> wants_cursor() const noexcept : bool
         + refresh_entries() : void
         + get_cwd() : std::string
         + is_editing_path() : bool
-        + toggle_focus() : void
-        + set_focused(focused_state : bool) : void
         + place_cursor() : void
         - copy_to_path() : void
         - tri_dossiers_fichiers(lst : const std::vector<std::string>&) : std::vector<std::string>
@@ -411,6 +414,7 @@ package Apps_.Terminal_ {
         + <<override>> draw() : void
         + <<override>> handle_key(key : int) : void
         + <<override>> resize(rows : int, cols : int) : void
+        + <<override>> wants_cursor() const noexcept : bool
     }
 
 
@@ -440,13 +444,16 @@ package Apps_.Terminal_ {
         - grid : std::vector<std::vector<Cell>>
         - cursor_row : int
         - cursor_col : int
+        - cursor_visible : bool
         + TermBuffer(row_count : int = 24, column_count : int = 80)
         + at(r : int, c : int) : Cell&
         + get_rows() const : int
         + get_cols() const : int
         + get_cursor_row() const : int
         + get_cursor_col() const : int
+        + is_cursor_visible() const : bool
         + set_cursor(r : int, c : int) : void
+        + set_cursor_visible(visible : bool) : void
         + scroll_up(top : int, bot : int) : void
         + resize(row_count : int, column_count : int) : void
         + clear(r : int, c : int, row_count : int, column_count : int, fg : short = 7, bg : short = 0, bold : bool = false) : void
@@ -560,7 +567,7 @@ package Engine_.Workspaces_ {
         + current() : Workspace&
         + current() const : const Workspace&
         + current_id() const : WorkspaceId
-        + workspace_count() const : std::size_t
+        + get_number_of_workspaces() const : std::size_t
         + draw_current() : void
         + handle_key(key : int) : void
         + poll_all() : void
@@ -667,6 +674,7 @@ package Apps_ {
         + <<virtual>> handle_key(key : int) : void
         + <<virtual>> poll() : void
         + <<virtual>> resize(rows : int, cols : int) : void
+        + <<virtual>> wants_cursor() const noexcept : bool
         + set_window(win : WINDOW*) noexcept : void
         + get_window() const noexcept : WINDOW*
     }
@@ -697,6 +705,8 @@ WorkspaceManager --> AppFactory
 WorkspaceManager ..> LaunchRequest
 WorkspaceManager --> MainEngine
 AppFactory --> MainEngine
+LaunchRequest ..> TerminalLaunchConfig
+LaunchRequest ..> FileManagerLaunchConfig
 
 Bar "1" *-- "0..*" Module
 Module <|-- DateTime
@@ -707,9 +717,9 @@ WorkspaceManager "1" --> "0..*" WorkspaceObserver : notifies on active workspace
 Workspaces --> WorkspaceManager : subscribes / reads workspace count
 
 note right of WorkspaceManager
-  switch_to() notifies only after a successful change
-  to a different workspace; invalid ids and selecting
-  the already-active workspace produce no notification.
+  switch_to() selects an existing workspace or creates
+  workspaces up to the requested id (within the 0..9 range),
+  then notifies subscribed observers.
   Observers must unsubscribe before the manager is destroyed.
 end note
 
