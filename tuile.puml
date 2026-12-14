@@ -206,7 +206,7 @@ package Apps_.Bar_ {
         - is_linux_console : bool
         - win : WINDOW*
         - cadre : Cadre
-        + Bar(stdscr : WINDOW*, is_linux_console : bool)
+        + <<create>> Bar(stdscr : WINDOW*, is_linux_console : bool)
         + ~Bar()
         + get_win() : WINDOW*
         + ajout_module(module : std::unique_ptr<Module>, area : BarArea) : void
@@ -220,20 +220,25 @@ package Apps_.Bar_ {
         # win : WINDOW*
         # refresh_time : std::time_t
         # last_drawn : std::time_t
+        # dirty : bool
         + size : int
-        + Module(refresh_time : std::time_t, size : int)
+        + <<create>> Module(refresh_time : std::time_t, size : int)
         + set_win(win : WINDOW*) : void
         + should_be_drawn() : bool
+        + invalidate() : void
         + draw(x : int) : void
         + ~Module()
     }
 
+    ' -------------------------
+    ' Date Time
+
     class DateTime {
         - drawtype : DrawType
         - now : std::time_t
-        + DateTime(drawtype : DrawType)
+        + <<create>> DateTime(drawtype : DrawType)
         + update_draw_type(drawtype : DrawType) : void
-        + draw(x : int) : void
+        + <<override>> draw(x : int) : void
         - draw_time(x : int) : void
         - draw_date(x : int) : void
         - draw_datetime(x : int) : void
@@ -247,10 +252,13 @@ package Apps_.Bar_ {
         TimeDate
     }
 
+    ' -------------------------
+    ' System Usage
+
     class SystemUsage {
         - datatype : DataType
-        + SystemUsage(datatype : DataType)
-        + draw(x : int) : void
+        + <<create>> SystemUsage(datatype : DataType)
+        + <<override>> draw(x : int) : void
         - extract_cpu_data() : short
         - extract_gpu_data() : short
         - extract_ram_data() : short
@@ -275,6 +283,19 @@ package Apps_.Bar_ {
         Vert = 40
         Jaune = 60
         Rouge = 80
+    }
+
+    ' -------------------------
+    ' Workspaces
+
+    class Workspaces {
+        - spaced : bool
+        - wm : WorkspaceManager&
+        - active_workspace_id : WorkspaceId
+        + <<create>> Workspaces(wm_ : WorkspaceManager&, spaced_ : bool)
+        + ~Workspaces()
+        + on_active_workspace_changed(id : WorkspaceId) : void
+        + <<override>> draw(int x) : void
     }
 }
 
@@ -520,17 +541,26 @@ package Apps_.AppLauncher_ {
 
 
 package Engine_.Workspaces_ {
+    interface WorkspaceObserver {
+        + <<virtual>> on_active_workspace_changed(id : WorkspaceId) : void
+    }
+
     class WorkspaceManager {
         - main_engine : MainEngine&
         - workspaces : std::vector<std::unique_ptr<Workspace>>
         - active_workspace_id : std::optional<WorkspaceId>
         - app_factory : AppFactory&
+        - observers : std::vector<WorkspaceObserver*>
         + WorkspaceManager(main_engine : MainEngine&, app_factory : AppFactory&)
         + create_workspace() : WorkspaceId
         + switch_to(id : WorkspaceId) : bool
+        + subscribe(observer : WorkspaceObserver&) : void
+        + unsubscribe(observer : WorkspaceObserver&) : void
+        - notify_active_workspace_changed(id : WorkspaceId) : void
         + current() : Workspace&
         + current() const : const Workspace&
         + current_id() const : WorkspaceId
+        + workspace_count() const : std::size_t
         + draw_current() : void
         + handle_key(key : int) : void
         + poll_all() : void
@@ -671,6 +701,23 @@ AppFactory --> MainEngine
 Bar "1" *-- "0..*" Module
 Module <|-- DateTime
 Module <|-- SystemUsage
+Module <|-- Workspaces
+WorkspaceObserver <|.. Workspaces
+WorkspaceManager "1" --> "0..*" WorkspaceObserver : notifies on active workspace change
+Workspaces --> WorkspaceManager : subscribes / reads workspace count
+
+note right of WorkspaceManager
+  switch_to() notifies only after a successful change
+  to a different workspace; invalid ids and selecting
+  the already-active workspace produce no notification.
+  Observers must unsubscribe before the manager is destroyed.
+end note
+
+note right of Workspaces
+  The callback caches the active id and calls invalidate().
+  should_be_drawn() can then bypass the periodic refresh
+  deadline; drawing clears the dirty state.
+end note
 
 PopupInfo --|> Popup
 PopupInputText --|> Popup

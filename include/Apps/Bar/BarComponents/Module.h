@@ -9,6 +9,7 @@ class Module {
         WINDOW* win;
         std::time_t refresh_time;       // Temps d'attente en secondes
         std::time_t last_drawn;         // Timestamp
+        bool dirty;
 
     public :
         int size;
@@ -27,6 +28,9 @@ class Module {
 
         // Destructeur virtuel
         virtual ~Module() = default;
+
+        // Invalider la valeur affichée courante
+        void invalidate();
 };
 
 
