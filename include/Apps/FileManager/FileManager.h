@@ -9,14 +9,17 @@
 #include <memory>
 #include <unordered_set>
 #include "Engine/Components/MessageBox.h"
+#include "Engine/ColorManager/ColorStyle.h"
 #include "Engine/MainEngine.h"
 #include "Apps/App.h"
 
 struct EntryDisplay {
     std::string icon;
     std::string size;
-    attr_t color;
-    attr_t color_bg;
+    ColorStyle style;
+    ColorStyle selected_style;
+    ColorStyle icon_style;
+    ColorStyle selected_icon_style;
     std::string permissions;
 };
 

@@ -49,7 +49,7 @@ MainEngine::~MainEngine() = default;
 
 void MainEngine::load_bar_modules(WINDOW* stdscr)
 {
-    bar = std::make_unique<Bar>(stdscr, is_linux_console);
+    bar = std::make_unique<Bar>(stdscr, is_linux_console, color_manager);
         
 
     // DateHeure
@@ -59,25 +59,29 @@ void MainEngine::load_bar_modules(WINDOW* stdscr)
     // ---
 
     // Cpu
-    std::unique_ptr<SystemUsage> su = std::make_unique<SystemUsage>(DataType::Cpu);
+    std::unique_ptr<SystemUsage> su = std::make_unique<SystemUsage>(color_manager, DataType::Cpu);
     bar->ajout_module(std::move(su), BarArea::Right);
 
     // Gpu
-    std::unique_ptr<SystemUsage> su1 = std::make_unique<SystemUsage>(DataType::Gpu);
+    std::unique_ptr<SystemUsage> su1 = std::make_unique<SystemUsage>(color_manager, DataType::Gpu);
     bar->ajout_module(std::move(su1), BarArea::Right);
 
     // Swap
-    std::unique_ptr<SystemUsage> su2 = std::make_unique<SystemUsage>(DataType::Ram);
+    std::unique_ptr<SystemUsage> su2 = std::make_unique<SystemUsage>(color_manager, DataType::Ram);
     bar->ajout_module(std::move(su2), BarArea::Right);
 
     // Ram
-    std::unique_ptr<SystemUsage> su3 = std::make_unique<SystemUsage>(DataType::Swap);
+    std::unique_ptr<SystemUsage> su3 = std::make_unique<SystemUsage>(color_manager, DataType::Swap);
     bar->ajout_module(std::move(su3), BarArea::Right);
 
     // ---
 
     // Workspaces
-    std::unique_ptr<Workspaces> ws = std::make_unique<Workspaces>(*this->workspace_manager, WORKSPACES_SPACED);
+    std::unique_ptr<Workspaces> ws = std::make_unique<Workspaces>(
+        *this->workspace_manager,
+        WORKSPACES_SPACED,
+        color_manager
+    );
     bar->ajout_module(std::move(ws), BarArea::Middle);
 }
 
@@ -382,7 +386,7 @@ void MainEngine::create_info_popup(std::string label)
         this->popup_type = PopupType::Info;
 
         // On créer notre instance de popup
-        this->popup_info = std::make_unique<PopupInfo>(stdscr, label, this->is_linux_console);
+        this->popup_info = std::make_unique<PopupInfo>(stdscr, label, this->is_linux_console, color_manager);
     };
 }
 
@@ -392,7 +396,7 @@ void MainEngine::create_input_popup(std::string label)
     if (this->popup_type == PopupType::None) {
         this->popup_type = PopupType::InputText;
 
-        this->popup_input_text = std::make_unique<PopupInputText>(stdscr, label, this->is_linux_console);
+        this->popup_input_text = std::make_unique<PopupInputText>(stdscr, label, this->is_linux_console, color_manager);
     }
 }
 
@@ -402,7 +406,7 @@ void MainEngine::create_double_choices_popup(std::string label, Choices choices)
     if (this->popup_type == PopupType::None) {
         this->popup_type = PopupType::DoubleChoices;
 
-        this->popup_double_choices = std::make_unique<PopupDoubleChoices>(stdscr, label, choices, this->is_linux_console);
+        this->popup_double_choices = std::make_unique<PopupDoubleChoices>(stdscr, label, choices, this->is_linux_console, color_manager);
     }
 }
 
@@ -445,4 +449,9 @@ short MainEngine::get_double_choices_popup_value() const {
     if (this->popup_double_choices)
         return this->popup_double_choices->get_selected();
     return -1;
+}
+
+ColorManager& MainEngine::get_color_manager()
+{
+    return color_manager;
 }

@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <unistd.h>
+#include "Engine/ColorManager/ColorMode.h"
 
 class Pty {
     private:
@@ -15,7 +16,7 @@ class Pty {
 
     public:
         Pty();
-        bool spawn(int rows, int cols, const std::string shell);
+        bool spawn(int rows, int cols, const std::string shell, ColorMode color_mode, bool is_linux_console);
         ssize_t read_output(char* buf, std::size_t n);
         void write_input(const char* buf, std::size_t n);
         void resize(int rows, int cols);

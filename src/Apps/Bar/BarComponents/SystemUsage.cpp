@@ -1,16 +1,19 @@
 #include "Apps/Bar/BarComponents/SystemUsage.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <glob.h>
+#include <stdexcept>
 
 #define REFRESH_TIME_SYSTEMUSAGE 1
 #define SIZE_OF_SYSTEM_USAGE 5
 
 
-SystemUsage::SystemUsage(DataType datatype_)
+SystemUsage::SystemUsage(ColorManager& color_manager_, DataType datatype_)
     : Module(REFRESH_TIME_SYSTEMUSAGE, SIZE_OF_SYSTEM_USAGE),
+      color_manager(color_manager_),
       datatype(datatype_)
 {
-
 }
 
 
@@ -38,50 +41,45 @@ void SystemUsage::draw(int x)
         default :
             break;
 
-    (void)x; // Suppress unused parameter warning
     }
 }
 
 
-short SystemUsage::compute_percentage_color(short percentage)
+ColorStyle SystemUsage::get_usage_style(int percentage)
 {
-    short color_number = 1;
+    const auto& thresholds = color_manager.get_theme().system_usage.thresholds;
+    const UsageColorThreshold* selected = nullptr;
 
-    if (percentage >= static_cast<short>(UsagePercentageColor::Rouge))
-    {
-        color_number = 12;
-    }
-    else if (percentage >= static_cast<short>(UsagePercentageColor::Jaune))
-    {
-        color_number = 4;
-    }
-    else if (percentage >= static_cast<short>(UsagePercentageColor::Vert))
-    {
-        color_number = 2;
-    }
-    else if (percentage >= static_cast<short>(UsagePercentageColor::Cyan))
-    {
-        color_number = 3;
+    for (const auto& threshold : thresholds) {
+        if (threshold.min_percentage <= percentage &&
+            (selected == nullptr || threshold.min_percentage > selected->min_percentage)) {
+            selected = &threshold;
+        }
     }
 
-    return color_number;
+    if (selected == nullptr)
+        throw std::logic_error("Aucun seuil de couleur défini pour cette utilisation système");
+
+    return selected->style;
 }
 
+void SystemUsage::draw_usage_value(int x, short percentage, char label)
+{
+    char data[8];
+    std::snprintf(data, sizeof(data), "%2d%%", percentage);
+
+    const attr_t usage_style = color_manager.get_pair_attr(get_usage_style(percentage));
+    const attr_t text_style = color_manager.get_pair_attr(color_manager.get_theme().ui.text);
+    wattrset(win, usage_style);
+    mvwaddstr(win, 1, x, data);
+    wattrset(win, text_style);
+    mvwaddch(win, 1, x + 4, label);
+}
 
 void SystemUsage::draw_cpu_data(int x)
 {
     short percentage = std::clamp(extract_cpu_data(), static_cast<short>(0), static_cast<short>(99));
-    char data[8];
-    snprintf(data, sizeof(data), "%2d%%", percentage);
-
-    short color = this->compute_percentage_color(percentage);
-
-
-    wattron(win, COLOR_PAIR(color));
-    mvwaddstr(win, 1, x, data);
-    wattroff(win, COLOR_PAIR(color));
-
-    mvwaddstr(win, 1, x+4, "C");
+    draw_usage_value(x, percentage, 'C');
 }
 
 
@@ -89,35 +87,15 @@ void SystemUsage::draw_cpu_data(int x)
 void SystemUsage::draw_gpu_data(int x)
 {
     short percentage = std::clamp(extract_gpu_data(), static_cast<short>(0), static_cast<short>(99));
-    char data[8];
-    snprintf(data, sizeof(data), "%2d%%", percentage);
-
-    short color = this->compute_percentage_color(percentage);
-
-
-    wattron(win, COLOR_PAIR(color));
-    mvwaddstr(win, 1, x, data);
-    wattroff(win, COLOR_PAIR(color));
-
-    mvwaddstr(win, 1, x+4, "G");}
+    draw_usage_value(x, percentage, 'G');
+}
 
 
 
 void SystemUsage::draw_ram_data(int x)
 {
     short percentage = std::clamp(extract_ram_data(), static_cast<short>(0), static_cast<short>(99));
-    char data[8];
-    snprintf(data, sizeof(data), "%2d%%", percentage);
-
-    
-    short color = this->compute_percentage_color(percentage);
-
-
-    wattron(win, COLOR_PAIR(color));
-    mvwaddstr(win, 1, x, data);
-    wattroff(win, COLOR_PAIR(color));
-
-    mvwaddstr(win, 1, x+4, "R");
+    draw_usage_value(x, percentage, 'R');
 }
 
 
@@ -125,18 +103,8 @@ void SystemUsage::draw_ram_data(int x)
 void SystemUsage::draw_swap_data(int x)
 {
     short percentage = std::clamp(extract_swap_data(), static_cast<short>(0), static_cast<short>(99));
-    char data[8];
-    snprintf(data, sizeof(data), "%2d%%", percentage);
-
-
-    short color = this->compute_percentage_color(percentage);
-
-
-    wattron(win, COLOR_PAIR(color));
-    mvwaddstr(win, 1, x, data);
-    wattroff(win, COLOR_PAIR(color));
-
-    mvwaddstr(win, 1, x+4, "S");}
+    draw_usage_value(x, percentage, 'S');
+}
 
 
 

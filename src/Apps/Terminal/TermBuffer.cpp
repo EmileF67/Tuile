@@ -3,7 +3,10 @@
 #include <stdexcept>
 
 namespace {
-Cell blank_cell(short fg = 7, short bg = 0, bool bold = false)
+Cell blank_cell(
+    TerminalColor fg = TerminalColor::indexed(7),
+    TerminalColor bg = TerminalColor::indexed(0),
+    bool bold = false)
 {
     return Cell{' ', fg, bg, bold, true};
 }
@@ -78,7 +81,7 @@ void TermBuffer::resize(int row_count, int column_count)
 }
 
 void TermBuffer::clear(int r, int c, int row_count, int column_count,
-                       short fg, short bg, bool bold)
+                       TerminalColor fg, TerminalColor bg, bool bold)
 {
     const int end_row = std::min(rows, r + row_count);
     const int end_col = std::min(cols, c + column_count);
@@ -87,7 +90,7 @@ void TermBuffer::clear(int r, int c, int row_count, int column_count,
             grid[row][col] = blank_cell(fg, bg, bold);
 }
 
-void TermBuffer::put(int r, int c, wchar_t ch, short fg, short bg, bool bold)
+void TermBuffer::put(int r, int c, wchar_t ch, TerminalColor fg, TerminalColor bg, bool bold)
 {
     if (r >= 0 && r < rows && c >= 0 && c < cols)
         grid[r][c] = Cell{ch, fg, bg, bold, true};

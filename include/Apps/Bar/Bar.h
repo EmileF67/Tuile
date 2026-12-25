@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 #include "Engine/Components/Cadre.h"
+#include "Engine/ColorManager/ColorManager.h"
 #include "Apps/Bar/BarComponents/Module.h"
 
 
@@ -27,6 +28,7 @@ class Bar {
         WINDOW* stdscr;
         int rows, cols;
         bool is_linux_console;
+        ColorManager& color_manager;
         
         // La fenêtre dédiée à la barre
         WINDOW* win;
@@ -36,7 +38,7 @@ class Bar {
 
     public:
         // Constructeur
-        Bar(WINDOW* stdscr_, bool is_linux_console_);
+        Bar(WINDOW* stdscr_, bool is_linux_console_, ColorManager& color_manager_);
 
         // Destructeur
         ~Bar();
@@ -54,6 +56,7 @@ class Bar {
     private :
         // Afficher la partie gauche
         void draw_left();
+        void apply_default_text_style();
         
         // Afficher la partie du milieu
         void draw_middle();

@@ -4,6 +4,7 @@
 
 #include <ncurses.h>
 #include "Engine/Components/Cadre.h"
+#include "Engine/ColorManager/ColorManager.h"
 #include "Engine/Components/Input.h"
 #include <string>
 #include <utility>
@@ -33,6 +34,7 @@ class Popup {
         int rows, cols;
         bool entered;
         bool is_linux_console;
+        ColorManager& color_manager;
         int height;
         int width;
 
@@ -44,7 +46,7 @@ class Popup {
 
     public :
         // Constructeur
-        Popup(WINDOW* stdscr_, std::string titre_, std::string label_, bool is_linux_console_);
+        Popup(WINDOW* stdscr_, std::string titre_, std::string label_, bool is_linux_console_, ColorManager& color_manager_);
 
         // Destructeur
         virtual ~Popup();
@@ -78,7 +80,7 @@ class PopupInfo : public Popup {
 
     public :
         // Constructeur
-        PopupInfo(WINDOW* stdscr_, std::string label_, bool is_linux_console_);
+        PopupInfo(WINDOW* stdscr_, std::string label_, bool is_linux_console_, ColorManager& color_manager_);
 
         // Destructeur
         ~PopupInfo();
@@ -100,7 +102,7 @@ class PopupInputText : public Popup {
 
     public :
         // Constructeur
-        PopupInputText(WINDOW* stdscr_, std::string label_, bool is_linux_console_);
+        PopupInputText(WINDOW* stdscr_, std::string label_, bool is_linux_console_, ColorManager& color_manager_);
 
         // Destructeur
         ~PopupInputText();
@@ -129,7 +131,7 @@ class PopupDoubleChoices : public Popup {
 
     public :
         // Constructeur
-        PopupDoubleChoices(WINDOW* stdscr_, std::string label_, Choices choices_, bool is_linux_console_);
+        PopupDoubleChoices(WINDOW* stdscr_, std::string label_, Choices choices_, bool is_linux_console_, ColorManager& color_manager_);
 
         // Destructeur
         ~PopupDoubleChoices();

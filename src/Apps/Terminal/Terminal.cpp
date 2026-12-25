@@ -1,35 +1,8 @@
 #include "Apps/Terminal/Terminal.h"
 #include <algorithm>
-#include <array>
 #include <cstring>
-#include <unordered_map>
 
 namespace {
-constexpr short terminal_pair_base = 20;
-
-std::unordered_map<unsigned int, short> terminal_pairs;
-short next_terminal_pair = 84;
-
-short color_pair_for(const Cell& cell)
-{
-    const short fg = static_cast<short>(std::clamp(cell.fg, static_cast<short>(0), static_cast<short>(255)));
-    const short bg = static_cast<short>(std::clamp(cell.bg, static_cast<short>(0), static_cast<short>(255)));
-    const unsigned int key = (static_cast<unsigned int>(fg) << 16) |
-                             static_cast<unsigned int>(bg);
-    const auto existing = terminal_pairs.find(key);
-    if (existing != terminal_pairs.end())
-        return existing->second;
-
-    if (next_terminal_pair >= COLOR_PAIRS)
-        return terminal_pair_base;
-
-    const short pair_id = next_terminal_pair++;
-    if (init_extended_pair(pair_id, fg, bg) == ERR)
-        return terminal_pair_base;
-    terminal_pairs.emplace(key, pair_id);
-    return pair_id;
-}
-
 void send_sequence(Pty& pty, const char* sequence)
 {
     pty.write_input(sequence, std::strlen(sequence));
@@ -55,11 +28,17 @@ Terminal::Terminal(MainEngine& main_engine_, WINDOW* win_, bool is_linux_console
     row_offset = can_draw_frame ? 1 : 0;
     col_offset = can_draw_frame ? 1 : 0;
     if (can_draw_frame)
-        cadre = Cadre(win, {0, 0}, {window_rows - 1, window_cols - 1}, is_linux_console);
+        cadre = Cadre(win, {0, 0}, {window_rows - 1, window_cols - 1}, is_linux_console, main_engine.get_color_manager());
     rows = std::max(1, window_rows - (can_draw_frame ? 2 : 0));
     cols = std::max(1, window_cols - (can_draw_frame ? 3 : 0));
     buf->resize(rows, cols);
-    pty->spawn(rows, cols, shell);
+    pty->spawn(
+        rows,
+        cols,
+        shell,
+        main_engine.get_color_manager().get_terminal_color_mode(),
+        is_linux_console
+    );
 }
 
 void Terminal::poll()
@@ -89,15 +68,16 @@ void Terminal::draw()
     if (row_offset != 0 && col_offset != 0)
         cadre.draw();
 
-    const bool use_colors = has_colors() && COLORS >= 256 && COLOR_PAIRS > 84;
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; col < cols; ++col) {
             const Cell& cell = buf->at(row, col);
-            if (use_colors)
-                wattrset(win, COLOR_PAIR(color_pair_for(cell)) |
-                              (cell.bold ? A_BOLD : A_NORMAL));
-            else
-                wattrset(win, cell.bold ? A_BOLD : A_NORMAL);
+            TerminalPairAttributes attributes =
+                main_engine.get_color_manager().get_terminal_pair_attr(
+                cell.fg,
+                cell.bg,
+                cell.bold
+            );
+            wattr_set(win, attributes.attributes, 0, &attributes.pair);
             mvwaddnwstr(win, row + row_offset, col + col_offset, &cell.ch, 1);
         }
     }
@@ -146,7 +126,7 @@ void Terminal::resize(int row_count, int column_count)
     row_offset = can_draw_frame ? 1 : 0;
     col_offset = can_draw_frame ? 1 : 0;
     if (can_draw_frame)
-        cadre = Cadre(win, {0, 0}, {row_count - 1, column_count - 1}, is_linux_console);
+        cadre = Cadre(win, {0, 0}, {row_count - 1, column_count - 1}, is_linux_console, main_engine.get_color_manager());
 
     rows = std::max(1, row_count - (can_draw_frame ? 2 : 0));
     cols = std::max(1, column_count - (can_draw_frame ? 3 : 0));

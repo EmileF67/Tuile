@@ -1,4 +1,5 @@
 #include "Apps/AppLauncher/AppLauncher.h"
+#include "Engine/MainEngine.h"
 
 
 AppLauncher::AppLauncher(MainEngine& main_engine_, WINDOW* win_, bool is_linux_console_)
@@ -15,7 +16,7 @@ AppLauncher::AppLauncher(MainEngine& main_engine_, WINDOW* win_, bool is_linux_c
         int cols = 0;
         getmaxyx(win, rows, cols);
         if (rows > 0 && cols > 0)
-            cadre = Cadre(win, {0, 0}, {rows - 1, cols - 1}, is_linux_console);
+            cadre = Cadre(win, {0, 0}, {rows - 1, cols - 1}, is_linux_console, main_engine.get_color_manager());
     }
 }
 
@@ -32,24 +33,28 @@ void AppLauncher::draw() {
 
     // Afficher le titre de la fenêtre
     std::string text = "Choisissez une application à lancer :";
+    wattrset(win, main_engine.get_color_manager().get_pair_attr(
+        main_engine.get_color_manager().get_theme().ui.title
+    ));
     mvwaddstr(win, 2, 2, text.c_str());
 
     // Les choix
     std::size_t y = 4;
-    int color = 0;
+    const auto& theme = main_engine.get_color_manager().get_theme().ui;
     for (std::size_t i = 0; i < apps.size(); i++) {
 
         std::string line = "  " + static_cast<std::string>(toIcon(apps[i])) + " " + static_cast<std::string>(toString(apps[i]));
-        
-        color = COLOR_UNSELECTED;
+        const ColorStyle& selected_style = theme.selected_text;
+        const ColorStyle& text_style = theme.text;
+        attr_t color = main_engine.get_color_manager().get_pair_attr(text_style);
         if (i == i_selected) {
-            color = COLOR_SELECTED;
+            color = main_engine.get_color_manager().get_pair_attr(selected_style);
             line = "→ " + static_cast<std::string>(toIcon(apps[i])) + "  " + static_cast<std::string>(toString(apps[i]));
         }
         
-        wattron(win, COLOR_PAIR(color));
+        wattrset(win, color);
         mvwaddstr(win, y, 2, line.c_str());
-        wattroff(win, COLOR_PAIR(color));
+        wattroff(win, color);
         y++;
     }
 }
@@ -61,7 +66,7 @@ void AppLauncher::resize(int rows, int cols) {
         return;
 
     wresize(win, rows, cols);
-    cadre = Cadre(win, {0, 0}, {rows - 1, cols - 1}, is_linux_console);
+    cadre = Cadre(win, {0, 0}, {rows - 1, cols - 1}, is_linux_console, main_engine.get_color_manager());
 }
 
 

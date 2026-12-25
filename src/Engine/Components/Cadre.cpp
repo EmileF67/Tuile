@@ -20,24 +20,26 @@ Cadre::Cadre()
       x({0, 0}),
       y({0, 0}),
       is_linux_console(false),
-      color(0)
+      color_manager(nullptr)
 {
 }
 
  // Affiche un cadre avec pour coordonnées x le coin haut gauche et y le coin bas droite.
-Cadre::Cadre(WINDOW* stdscr, std::pair<int,int> x_, std::pair<int,int> y_, bool is_linux_console_)
+Cadre::Cadre(WINDOW* stdscr, std::pair<int,int> x_, std::pair<int,int> y_, bool is_linux_console_, ColorManager& color_manager_)
     : win(stdscr),
       x(x_), 
       y(y_),
-      is_linux_console(is_linux_console_)
+      is_linux_console(is_linux_console_),
+      color_manager(&color_manager_)
 {
-    if (is_linux_console) {
-        color = 5;  // blanc
-    } else {
-        color = 6;  // gris
-    }
 }
 
+attr_t Cadre::get_color_attr() const
+{
+    if (color_manager == nullptr)
+        throw std::logic_error("Le cadre n'a pas de ColorManager");
+    return color_manager->get_pair_attr(color_manager->get_theme().ui.border);
+}
 
 // --- Méthode draw() ---
  // Dessine le cadre en lui-même.
@@ -64,7 +66,8 @@ void Cadre::draw() {
         bot = std::string(u8"╰") + horiz + std::string(u8"╯");
     }
 
-    wattron(win, COLOR_PAIR(color));
+    const attr_t color = get_color_attr();
+    wattron(win, color);
     mvwaddstr(win, r1, c1, top.c_str());
     mvwaddstr(win, r2, c1, bot.c_str());
 
@@ -73,7 +76,7 @@ void Cadre::draw() {
         mvwaddstr(win, r, c1, u8"│");
         mvwaddstr(win, r, c2 - 1, u8"│");
     }
-    wattroff(win, COLOR_PAIR(color));
+    wattroff(win, color);
 }
 
 // --- Méthode sep() ---
@@ -83,9 +86,10 @@ void Cadre::cut_horizontal(int row) {
     int inner = y.second - x.second - 2;
     if (inner < 0) return;
     std::string line = std::string(u8"├") + repeatUtf8(u8"─", inner) + std::string(u8"┤");
-    wattron(win, COLOR_PAIR(color));
+    const attr_t color = get_color_attr();
+    wattron(win, color);
     mvwaddstr(win, row, x.second, line.c_str());
-    wattroff(win, COLOR_PAIR(color));
+    wattroff(win, color);
 }
 
 
@@ -94,7 +98,8 @@ void Cadre::cut_horizontal(int row) {
 void Cadre::cut_vertical(int col) {
     int height = y.first - x.first;
     if (height < 1) return;
-    wattron(win, COLOR_PAIR(color));
+    const attr_t color = get_color_attr();
+    wattron(win, color);
 
     // Top
     mvwaddstr(win, x.first, col, u8"┬");
@@ -107,7 +112,7 @@ void Cadre::cut_vertical(int col) {
     // Bottom
     mvwaddstr(win, y.first, col, u8"┴");
 
-    wattroff(win, COLOR_PAIR(color));
+    wattroff(win, color);
 }
 
 

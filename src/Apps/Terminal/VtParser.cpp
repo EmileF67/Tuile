@@ -5,36 +5,11 @@
 
 namespace {
 bool printable(wchar_t wc) { return wc >= 0x20 && wc != 0x7f; }
-
-short rgb_to_xterm(unsigned char red, unsigned char green, unsigned char blue)
-{
-    const int red_cube = static_cast<int>((red * 5 + 127) / 255);
-    const int green_cube = static_cast<int>((green * 5 + 127) / 255);
-    const int blue_cube = static_cast<int>((blue * 5 + 127) / 255);
-    const int cube_red = red_cube == 0 ? 0 : 55 + red_cube * 40;
-    const int cube_green = green_cube == 0 ? 0 : 55 + green_cube * 40;
-    const int cube_blue = blue_cube == 0 ? 0 : 55 + blue_cube * 40;
-    const int cube_distance =
-        (static_cast<int>(red) - cube_red) * (static_cast<int>(red) - cube_red) +
-        (static_cast<int>(green) - cube_green) * (static_cast<int>(green) - cube_green) +
-        (static_cast<int>(blue) - cube_blue) * (static_cast<int>(blue) - cube_blue);
-
-    int gray_level = static_cast<int>((red + green + blue) / 3);
-    gray_level = std::clamp((gray_level - 8 + 5) / 10, 0, 23);
-    const int gray_value = 8 + gray_level * 10;
-    const int gray_distance =
-        (static_cast<int>(red) - gray_value) * (static_cast<int>(red) - gray_value) +
-        (static_cast<int>(green) - gray_value) * (static_cast<int>(green) - gray_value) +
-        (static_cast<int>(blue) - gray_value) * (static_cast<int>(blue) - gray_value);
-
-    if (gray_distance < cube_distance)
-        return static_cast<short>(232 + gray_level);
-    return static_cast<short>(16 + red_cube * 36 + green_cube * 6 + blue_cube);
-}
 }
 
 VtParser::VtParser(TermBuffer& buffer)
-    : buf(&buffer), state(State::Ground), cur_fg(7), cur_bg(0), cur_bold(false),
+    : buf(&buffer), state(State::Ground),
+      cur_fg(TerminalColor::indexed(7)), cur_bg(TerminalColor::indexed(0)), cur_bold(false),
       utf8_codepoint(0), utf8_remaining(0), saved_row(0), saved_col(0),
     scroll_top(0), scroll_bottom(buffer.get_rows() - 1), string_escape(false)
 {
@@ -119,26 +94,31 @@ void VtParser::apply_sgr(const std::vector<int>& params)
     const std::vector<int> values = params.empty() ? std::vector<int>{0} : params;
     for (std::size_t i = 0; i < values.size(); ++i) {
         const int value = values[i];
-        if (value == 0) { cur_fg = 7; cur_bg = 0; cur_bold = false; }
+        if (value == 0) {
+            cur_fg = TerminalColor::indexed(7);
+            cur_bg = TerminalColor::indexed(0);
+            cur_bold = false;
+        }
         else if (value == 1) cur_bold = true;
         else if (value == 22) cur_bold = false;
-        else if (value == 39) cur_fg = 7;
-        else if (value == 49) cur_bg = 0;
-        else if (value >= 30 && value <= 37) cur_fg = static_cast<short>(value - 30);
-        else if (value >= 40 && value <= 47) cur_bg = static_cast<short>(value - 40);
-        else if (value >= 90 && value <= 97) cur_fg = static_cast<short>(value - 90 + 8);
-        else if (value >= 100 && value <= 107) cur_bg = static_cast<short>(value - 100 + 8);
+        else if (value == 39) cur_fg = TerminalColor::indexed(7);
+        else if (value == 49) cur_bg = TerminalColor::indexed(0);
+        else if (value >= 30 && value <= 37) cur_fg = TerminalColor::indexed(value - 30);
+        else if (value >= 40 && value <= 47) cur_bg = TerminalColor::indexed(value - 40);
+        else if (value >= 90 && value <= 97) cur_fg = TerminalColor::indexed(value - 90 + 8);
+        else if (value >= 100 && value <= 107) cur_bg = TerminalColor::indexed(value - 100 + 8);
         else if ((value == 38 || value == 48) && i + 2 < values.size() && values[i + 1] == 5) {
-            short& color = value == 38 ? cur_fg : cur_bg;
-            color = static_cast<short>(std::clamp(values[i + 2], 0, 255));
+            TerminalColor& color = value == 38 ? cur_fg : cur_bg;
+            color = TerminalColor::indexed(std::clamp(values[i + 2], 0, 255));
             i += 2;
         }
         else if ((value == 38 || value == 48) && i + 4 < values.size() && values[i + 1] == 2) {
-            short& color = value == 38 ? cur_fg : cur_bg;
-            color = rgb_to_xterm(
+            TerminalColor& color = value == 38 ? cur_fg : cur_bg;
+            color = TerminalColor::direct(RGB{
                 static_cast<unsigned char>(std::clamp(values[i + 2], 0, 255)),
                 static_cast<unsigned char>(std::clamp(values[i + 3], 0, 255)),
-                static_cast<unsigned char>(std::clamp(values[i + 4], 0, 255)));
+                static_cast<unsigned char>(std::clamp(values[i + 4], 0, 255))
+            });
             i += 4;
         }
     }
@@ -241,7 +221,16 @@ void VtParser::process_byte(unsigned char c)
         }
         if (c == '7') { saved_row = buf->get_cursor_row(); saved_col = buf->get_cursor_col(); reset_parser(); return; }
         if (c == '8') { buf->set_cursor(saved_row, saved_col); reset_parser(); return; }
-        if (c == 'c') { buf->clear(0, 0, buf->get_rows(), buf->get_cols()); buf->set_cursor(0, 0); buf->set_cursor_visible(true); cur_fg = 7; cur_bg = 0; cur_bold = false; reset_parser(); return; }
+        if (c == 'c') {
+            buf->clear(0, 0, buf->get_rows(), buf->get_cols());
+            buf->set_cursor(0, 0);
+            buf->set_cursor_visible(true);
+            cur_fg = TerminalColor::indexed(7);
+            cur_bg = TerminalColor::indexed(0);
+            cur_bold = false;
+            reset_parser();
+            return;
+        }
         reset_parser();
         return;
     }
