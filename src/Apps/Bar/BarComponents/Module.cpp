@@ -4,8 +4,8 @@
 Module::Module(std::time_t refresh_time_, int size_)
     : refresh_time(static_cast<std::time_t>(refresh_time_)),
       last_drawn(static_cast<std::time_t>(0)),
-      size(size_),
-      dirty(true)
+      dirty(true),
+      size(size_)
 {
 
 }
