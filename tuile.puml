@@ -219,6 +219,7 @@ package Apps_.Bar_ {
         - rows : int
         - cols : int
         - is_linux_console : bool
+        - color_manager : ColorManager&
         - win : WINDOW*
         - cadre : Cadre
         + <<create>> Bar(stdscr : WINDOW*, is_linux_console : bool, color_manager : ColorManager&)
@@ -227,6 +228,7 @@ package Apps_.Bar_ {
         + ajout_module(module : std::unique_ptr<Module>, area : BarArea) : void
         + draw() : void
         - draw_left() : void
+        - apply_default_text_style() : void
         - draw_middle() : void
         - draw_right() : void
     }
@@ -271,22 +273,21 @@ package Apps_.Bar_ {
     ' System Usage
 
     class SystemUsage {
+        - color_manager : ColorManager&
         - datatype : DataType
-        + <<create>> SystemUsage(datatype : DataType)
+        + <<create>> SystemUsage(color_manager : ColorManager&, datatype : DataType)
         + <<override>> draw(x : int) : void
-        + draw_usage() : void
         - extract_cpu_data() : short
         - extract_gpu_data() : short
         - extract_ram_data() : short
         - extract_swap_data() : short
         - get_usage_style(percentage : int) : ColorStyle
+        - draw_usage_value(x : int, percentage : short, label : char) : void
         - draw_cpu_data(x : int) : void
         - draw_gpu_data(x : int) : void
         - draw_ram_data(x : int) : void
         - draw_swap_data(x : int) : void
     }
-    ' - compute_percentage_color(percentage : short) : short
-
     enum DataType <<enum>> {
         Cpu
         Gpu
@@ -294,26 +295,18 @@ package Apps_.Bar_ {
         Swap
     }
 
-    ' enum UsagePercentageColor <<enum>> {
-    '     Bleu = 0
-    '     Cyan = 20
-    '     Vert = 40
-    '     Jaune = 60
-    '     Rouge = 80
-    ' }
-
     ' -------------------------
     ' Workspaces
 
     class Workspaces {
         - spaced : bool
         - wm : WorkspaceManager&
+        - color_manager : ColorManager&
         - active_workspace_id : WorkspaceId
-        + <<create>> Workspaces(wm_ : WorkspaceManager&, spaced_ : bool)
+        + <<create>> Workspaces(wm_ : WorkspaceManager&, spaced_ : bool, color_manager : ColorManager&)
         + ~Workspaces()
         + on_active_workspace_changed(id : WorkspaceId) : void
         + <<override>> draw(int x) : void
-        - build_line() : std::string
     }
 }
 
@@ -437,7 +430,7 @@ package Apps_.Terminal_ {
         - master_fd : int
         - child_pid : pid_t <<POSIX>>
         + Pty()
-        + spawn(rows : int, cols : int, shell : const std::string) : bool
+        + spawn(rows : int, cols : int, shell : const std::string, color_mode : ColorMode, is_linux_console : bool) : bool
         + read_output(buf : char*, n : std::size_t) : ssize_t <<POSIX>>
         + write_input(buf : const char*, n : std::size_t) : void
         + resize(rows : int, cols : int) : void
@@ -446,12 +439,11 @@ package Apps_.Terminal_ {
 
     struct Cell {
         + ch : wchar_t
-        + fg : short
-        + bg : short
+        + fg : TerminalColor
+        + bg : TerminalColor
         + bold : bool
         + dirty : bool
     }
-
 
     class TermBuffer {
         - rows : int
@@ -471,8 +463,8 @@ package Apps_.Terminal_ {
         + set_cursor_visible(visible : bool) : void
         + scroll_up(top : int, bot : int) : void
         + resize(row_count : int, column_count : int) : void
-        + clear(r : int, c : int, row_count : int, column_count : int, fg : short = 7, bg : short = 0, bold : bool = false) : void
-        + put(r : int, c : int, ch : wchar_t, fg : short, bg : short, bold : bool) : void
+        + clear(r : int, c : int, row_count : int, column_count : int, fg : TerminalColor = TerminalColor::indexed(7), bg : TerminalColor = TerminalColor::indexed(0), bold : bool = false) : void
+        + put(r : int, c : int, ch : wchar_t, fg : TerminalColor, bg : TerminalColor, bold : bool) : void
     }
 
 
@@ -481,8 +473,8 @@ package Apps_.Terminal_ {
         - state : State
         - csi_params : std::string
         - intermediates : std::string
-        - cur_fg : short
-        - cur_bg : short
+        - cur_fg : TerminalColor
+        - cur_bg : TerminalColor
         - cur_bold : bool
         - utf8_codepoint : int
         - utf8_remaining : int
@@ -525,7 +517,11 @@ package Apps_.Terminal_ {
     Terminal *-- Cadre
 
     TermBuffer *-- Cell
+    Cell *-- "2" TerminalColor
+    TerminalColor *-- RGB
     VtParser --> TermBuffer
+    VtParser ..> TerminalColor : parses indexed and RGB SGR colors
+    Pty ..> ColorMode : sets child TERM / COLORTERM
 
 }
 
@@ -732,6 +728,24 @@ package Engine_.ColorManager_ {
         + monochrome : attr_t = A_NORMAL
     }
 
+    enum TerminalColorKind {
+        Indexed
+        RGB
+    }
+
+    struct TerminalColor {
+        + kind : TerminalColorKind
+        + index : int
+        + rgb : RGB
+        + {static} indexed(index : int) : TerminalColor
+        + {static} direct(rgb : RGB) : TerminalColor
+    }
+
+    struct TerminalPairAttributes {
+        + pair : int
+        + attributes : attr_t
+    }
+
     struct ColorStyle {
         + foreground : ColorDefinition
         + background : ColorDefinition
@@ -797,13 +811,13 @@ package Engine_.ColorManager_ {
     ' ==========================================
 
     struct ColorPairKey {
-        + foreground : short
-        + background : short
+        + foreground : int
+        + background : int
         + operator==(other : const ColorPairKey&) : bool
     }
 
     class ColorPairHash {
-        + operator()(key : const ColorPairKey&) : std::size_t
+        + operator()(key : const ColorPairKey&) const : std::size_t
     }
 
     ' ==========================================
@@ -813,17 +827,23 @@ package Engine_.ColorManager_ {
     class ColorManager {
         - color_mode : ColorMode
         - theme : Theme
-        - pair_cache : std::unordered_map<ColorPairKey, short, ColorPairHash>
+        - pair_cache : std::unordered_map<ColorPairKey, int, ColorPairHash>
+        - terminal_pair_cache : std::unordered_map<ColorPairKey, int, ColorPairHash>
         - next_pair : int
+        - next_terminal_pair : int
+        - supports_direct_color : bool
         - detect_color_support() : void
-        - resolve_color(color : const ColorDefinition&) : short
-        - get_or_create_pair(foreground : short, background : short) : short
+        - resolve_color(color : const ColorDefinition&, use_bold : bool&) : int
+        - resolve_terminal_color(color : const TerminalColor&, use_bold : bool&, use_blink : bool&, foreground : bool) : int
+        - get_or_create_pair(foreground : int, background : int) : int
+        - get_or_create_terminal_pair(foreground : int, background : int) : int
         + <<create>> ColorManager()
         + get_pair_attr(style : const ColorStyle&) : attr_t
-        + get_terminal_pair_attr(foreground : short, background : short, bold : bool) : attr_t
+        + get_terminal_pair_attr(foreground : const TerminalColor&, background : const TerminalColor&, bold : bool) : TerminalPairAttributes
         + get_theme() : const Theme&
         + set_theme(new_theme : const Theme&) : void
         + get_color_mode() : ColorMode
+        + get_terminal_color_mode() : ColorMode
     }
 }
 
@@ -841,8 +861,17 @@ ColorStyle *-- "2" ColorDefinition
 ColorDefinition *-- RGB
 
 ColorManager *-- Theme
-ColorManager *-- "0..*" ColorPairKey
+ColorManager *-- "0..*" ColorPairKey : both pair caches
 ColorManager ..> ColorPairHash
+ColorManager ..> TerminalColor
+ColorManager ..> TerminalPairAttributes
+
+note right of ColorManager
+  Detects NO_COLOR and terminal color capabilities, including
+  direct-color terminfo entries. Terminal colors are resolved to
+  the effective host mode; Linux's 8-color console uses bold for
+  bright foregrounds. Pty exports that mode through TERM/COLORTERM.
+end note
 
 ' ==========================================
 ' EXTERNAL APPLICATIONS
@@ -875,6 +904,9 @@ Cadre ..> ColorManager : get_pair_attr()
 MessageBox ..> ColorManager
 Popup ..> ColorManager : get_pair_attr()
 Terminal ..> ColorManager : get_terminal_pair_attr()
+Bar ..> ColorManager : default text style
+Workspaces ..> ColorManager : active workspace style
+AppLauncher ..> ColorManager : UI theme styles
 
 FileManager ..> FileManagerTheme : uses
 SystemUsage ..> SystemUsageTheme : uses
@@ -952,7 +984,6 @@ BarArea .. Bar
 DrawType .. DateTime
 ClipboardMode .. FileManager
 DataType .. SystemUsage
-UsagePercentageColor .. SystemUsage
 Choice .. PopupDoubleChoices
 Choices .. PopupDoubleChoices
 
