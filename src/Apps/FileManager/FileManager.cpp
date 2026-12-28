@@ -17,41 +17,6 @@
 // Touches vim pour se déplacer ??
 // Remplacer le editing path actuel par un Input()
 
-// ==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
-
-// INIT COLORS :
-// 1  | fg | Bleu  | dossier
-// 2  | fg | Vert  | fichier
-// 3  | fg | Cyan  | dossier sélectionné
-// 4  | fg | Jaune | fichier sélectionné
-// 5  | fg | Blanc | taille
-// 6  | fg | Gris  | taille && cadre (gris)
-
-// 7  | bg | Bleu  | dossier
-// 8  | bg | Vert  | fichier
-// 9  | bg | Cyan  | dossier sélectionné
-// 10 | bg | Jaune | fichier sélectionné
-
-// ==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
-
-// Décalage normal -> sélectionné : +2
-// Décalage fg     -> bg          : +6
-
-// ==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
-
-// #define FG_BLUE   COLOR_PAIR(1)
-// #define FG_GREEN  COLOR_PAIR(2)
-// #define FG_CYAN   COLOR_PAIR(3)
-// #define FG_YELLOW COLOR_PAIR(4)
-// #define FG_WHITE  COLOR_PAIR(5)
-// #define FG_GREY   COLOR_PAIR(6)
-// #define BG_BLUE   COLOR_PAIR(7)
-// #define BG_GREEN  COLOR_PAIR(8)
-// #define BG_CYAN   COLOR_PAIR(9)
-// #define BG_YELLOW COLOR_PAIR(10)
-
-// ==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
-
 namespace fs = std::filesystem;
 
 // ==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
@@ -74,9 +39,6 @@ namespace fs = std::filesystem;
 // }
 
 // ==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==-==
-
-#define OFFSET_SELECTIONNE 2
-
 
 // define destructor here so Popup is a complete type for destruction
 FileManager::~FileManager() = default;
@@ -411,7 +373,12 @@ void FileManager::copy_to_path()
     } catch (const std::exception& e) {
         // std::cerr << "Erreur lors de la copie : " << e.what() << std::endl;
         if (!msgbox) {
-            msgbox = std::make_unique<MessageBox>(win, std::string("Erreur lors de la copie :\n") + e.what(), is_linux_console);
+            msgbox = std::make_unique<MessageBox>(
+                win,
+                std::string("Erreur lors de la copie :\n") + e.what(),
+                is_linux_console,
+                main_engine.get_color_manager()
+            );
         }
         clipboard.clear();
     }
@@ -500,7 +467,7 @@ void FileManager::draw_messagebox()
 void FileManager::draw_header(int top, int left, int bottom, int right, std::string* display_text)
 {
     // Cadre
-    Cadre cadre(win, {0, 0}, {bottom + 1, right + 2}, is_linux_console);
+    Cadre cadre(win, {0, 0}, {bottom + 1, right + 2}, is_linux_console, main_engine.get_color_manager());
     cadre.draw();
     cadre.cut_horizontal(top);
 
@@ -514,6 +481,9 @@ void FileManager::draw_header(int top, int left, int bottom, int right, std::str
     } else {
         *display_text = " " + cwd + " ";
     }
+    wattrset(win, main_engine.get_color_manager().get_pair_attr(
+        main_engine.get_color_manager().get_theme().ui.text
+    ));
     mvwaddstr(win, top-1, left, (*display_text).c_str());
 
     // Afficher le statut de focus
@@ -522,15 +492,17 @@ void FileManager::draw_header(int top, int left, int bottom, int right, std::str
     //     star = "*";
     // }
 
-    wattron(win, COLOR_PAIR(4));
+    const attr_t status_style = main_engine.get_color_manager().get_pair_attr(
+        main_engine.get_color_manager().get_theme().file_manager.selected_file
+    );
+    wattrset(win, status_style);
     mvwaddstr(win, 1, 1, star.c_str());
-    wattroff(win, COLOR_PAIR(4));
+    wattroff(win, status_style);
 }
 
 void FileManager::draw_entries(int top, int left, int bottom, int right)
 {
     // Déclaration
-    int color = 0;
     std::string icon;
     int abs_idx;
     std::string entry;
@@ -565,12 +537,8 @@ void FileManager::draw_entries(int top, int left, int bottom, int right)
             prefix += " ";
         }
         
-        std::string offset = "";
         if (abs_idx == selected) {
             prefix += ">";
-            details.color += OFFSET_SELECTIONNE; // cyan ou vert
-            details.color_bg += OFFSET_SELECTIONNE; // cyan ou vert mais en background
-            offset = " ";
         } else {
             prefix += "";
         }
@@ -579,18 +547,20 @@ void FileManager::draw_entries(int top, int left, int bottom, int right)
 
 
         // Afficher la ligne de l'entrée
-        color = details.color;
         std::string text = prefix + details.permissions + "    " + entry;
-        wattron(win, COLOR_PAIR(color));
+        const bool is_selected = abs_idx == selected;
+        const ColorStyle& entry_style = is_selected ? details.selected_style : details.style;
+        attr_t style = main_engine.get_color_manager().get_pair_attr(entry_style);
+        wattrset(win, style);
         mvwaddstr(win, current_row, left, text.c_str());
-        wattroff(win, COLOR_PAIR(color));
+        wattroff(win, style);
 
         // Déterminer le type d'affichage de l'icone et appliquer des changements
-        color = details.color;
         icon = details.icon;
+        const ColorStyle& icon_style = is_selected ? details.selected_icon_style : details.icon_style;
+        style = main_engine.get_color_manager().get_pair_attr(icon_style);
         if (is_linux_console || !display_icons)
         {
-            color = details.color_bg;
             icon = icon.substr(0, 1);
         }
         
@@ -602,25 +572,20 @@ void FileManager::draw_entries(int top, int left, int bottom, int right)
         }
 
         // Afficher l'icone
-        wattron(win, COLOR_PAIR(color));
+        wattrset(win, style);
         mvwaddstr(win, current_row, left + 3 + enPlus, icon.c_str());
-        wattroff(win, COLOR_PAIR(color));
+        wattroff(win, style);
 
         // Calculer couleur de l'affichage de la taille de l'élément
-        if (abs_idx == selected) {
-            color = 4; // jaune
-        } else {
-            if (is_linux_console) {
-                color = 5; // blanc
-            } else {
-                color = 6; // gris
-            }
-        }
+        const ColorStyle& size_style = is_selected
+            ? main_engine.get_color_manager().get_theme().file_manager.selected_file
+            : main_engine.get_color_manager().get_theme().ui.muted_text;
 
         // Afficher taille de l'élément
-        wattron(win, COLOR_PAIR(color));
+        style = main_engine.get_color_manager().get_pair_attr(size_style);
+        wattrset(win, style);
         mvwaddstr(win, current_row, left + w - 2 - static_cast<int>(details.size.size()), details.size.c_str());
-        wattroff(win, COLOR_PAIR(color));
+        wattroff(win, style);
     }
 }
 
@@ -701,8 +666,6 @@ EntryDisplay FileManager::get_entry_display_info(std::string entry)
     // Déclaration & initialisation
     fs::path full_path = fs::path(cwd) / entry;
     std::string size_str = "";
-    int color = 5;
-    int color_bg = 5;
     std::string icon = "";
 
 
@@ -726,9 +689,6 @@ EntryDisplay FileManager::get_entry_display_info(std::string entry)
     // Si c'est un dossier
     else if (is_dir)
     {
-        color = 1;
-        color_bg = 7;
-
         icon = "🖿  ";
         if (is_linux_console || !display_icons) {
             icon = "D ";
@@ -751,8 +711,6 @@ EntryDisplay FileManager::get_entry_display_info(std::string entry)
         }
 
         // Identification exacte de l'élément
-        color = 2;
-        color_bg = 8;
         if (is_linux_console || !display_icons) {
             icon = "F ";
         } else {
@@ -784,8 +742,24 @@ EntryDisplay FileManager::get_entry_display_info(std::string entry)
     // On remplis les détails
     entry_details.icon = icon;
     entry_details.size = size_str;
-    entry_details.color = color;
-    entry_details.color_bg = color_bg;
+    const auto& theme = main_engine.get_color_manager().get_theme();
+    if (ec) {
+        entry_details.style = theme.ui.muted_text;
+        entry_details.selected_style = theme.ui.selected_text;
+    } else if (is_dir) {
+        entry_details.style = theme.file_manager.directory;
+        entry_details.selected_style = theme.file_manager.selected_directory;
+    } else {
+        entry_details.style = theme.file_manager.file;
+        entry_details.selected_style = theme.file_manager.selected_file;
+    }
+    if (ec || !is_dir) {
+        entry_details.icon_style = theme.file_manager.file_icon;
+        entry_details.selected_icon_style = theme.file_manager.selected_file_icon;
+    } else {
+        entry_details.icon_style = theme.file_manager.directory_icon;
+        entry_details.selected_icon_style = theme.file_manager.selected_directory_icon;
+    }
     entry_details.permissions = permissions;
 
     return entry_details;

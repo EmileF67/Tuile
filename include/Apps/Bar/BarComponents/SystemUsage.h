@@ -2,12 +2,14 @@
 #define SYSTEMUSAGE_H
 
 
-#include "Apps/Bar/BarComponents/Module.h"
 #include <string>
 #include <fstream>
 #include <sstream>
 #include <algorithm>
 #include <ncurses.h>
+#include "Apps/Bar/BarComponents/Module.h"
+#include "Engine/ColorManager/ColorManager.h"
+#include "Engine/ColorManager/ColorStyle.h"
 
 #define PATH_CPU_STATS "/proc/stat"
 #define PATH_RAM_SWAP_STATS "/proc/meminfo"
@@ -20,23 +22,14 @@ enum class DataType {
     Swap
 };
 
-
-enum class UsagePercentageColor : int {
-    Bleu = 0,
-    Cyan = 20,
-    Vert = 40,
-    Jaune = 60,
-    Rouge = 80
-};
-
-
 class SystemUsage : public Module {
     private :
+        ColorManager& color_manager;
         DataType datatype;
 
 
     public :
-        SystemUsage(DataType datatype_);
+        SystemUsage(ColorManager& color_manager_, DataType datatype_);
 
         // Affiche la donnée en fonction du type de donnée choisi
         void draw(int x);
@@ -49,7 +42,8 @@ class SystemUsage : public Module {
         short extract_swap_data();
 
         // Déterminer la couleur du pourcentage à afficher
-        short compute_percentage_color(short percentage);
+        ColorStyle get_usage_style(int percentage);
+        void draw_usage_value(int x, short percentage, char label);
 
         // Afficher les différentes données possibles
         void draw_cpu_data(int x);

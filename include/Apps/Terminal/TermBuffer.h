@@ -30,8 +30,10 @@ class TermBuffer {
         void scroll_up(int top, int bot);
         void resize(int rown, int cols);
         void clear(int r, int c, int row_count, int column_count,
-               short fg = 7, short bg = 0, bool bold = false);
-        void put(int r, int c, wchar_t ch, short fg, short bg, bool bold);
+               TerminalColor fg = TerminalColor::indexed(7),
+               TerminalColor bg = TerminalColor::indexed(0),
+               bool bold = false);
+        void put(int r, int c, wchar_t ch, TerminalColor fg, TerminalColor bg, bool bold);
 };
 
 

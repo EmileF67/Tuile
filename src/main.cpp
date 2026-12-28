@@ -17,8 +17,6 @@ namespace {
     }
 }
 
-#define COLOR_GREY 8
-
 int main(int argc, char** argv)
 {
     setlocale(LC_ALL, "");
@@ -32,26 +30,6 @@ int main(int argc, char** argv)
     timeout(15);
 
     const bool is_linux_console = System::isLinuxConsole();
-
-    if (has_colors()) {
-        start_color();
-        use_default_colors();
-
-        init_pair(1,  COLOR_BLUE,   -1);
-        init_pair(2,  COLOR_GREEN,  -1);
-        init_pair(3,  COLOR_CYAN,   -1);
-        init_pair(4,  COLOR_YELLOW, -1);
-        init_pair(5,  COLOR_WHITE,  -1);
-        init_pair(6,  COLOR_GREY,   -1);
-        init_pair(7,  COLOR_BLACK,  COLOR_BLUE);
-        init_pair(8,  COLOR_BLACK,  COLOR_GREEN);
-        init_pair(9,  COLOR_BLACK,  COLOR_CYAN);
-        init_pair(10, COLOR_BLACK,  COLOR_YELLOW);
-        init_pair(11, COLOR_BLACK,  COLOR_WHITE);
-        init_pair(12, COLOR_RED,    -1);
-        init_pair(20, COLOR_WHITE,  -1);
-        // init_pair(13, COLOR_MAGENTA, -1);
-    }
 
     const std::filesystem::path start_path = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path();
     auto engine = std::make_unique<MainEngine>(stdscr, is_linux_console, start_path);

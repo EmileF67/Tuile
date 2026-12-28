@@ -1,12 +1,13 @@
 #include "Apps/Terminal/Pty.h"
 
+#include <cstdlib>
 #include <unistd.h>
 
 
 Pty::Pty() { }
 
 
-bool Pty::spawn(int rows, int cols, const std::string shell)
+bool Pty::spawn(int rows, int cols, const std::string shell, ColorMode color_mode, bool is_linux_console)
 {
     // On formate la taille du terminal
     struct winsize ws{};
@@ -29,6 +30,38 @@ bool Pty::spawn(int rows, int cols, const std::string shell)
 
     // Le processus fils doit remplacer immédiatement l'image courante par le shell.
     if (child_pid == 0) {
+        const char* terminal_name = "vt100";
+        switch (color_mode) {
+            case ColorMode::Ansi8:
+                terminal_name = "xterm";
+                break;
+            case ColorMode::Ansi16:
+                terminal_name = is_linux_console ? "linux" : "xterm-16color";
+                break;
+            case ColorMode::Palette256:
+                terminal_name = "xterm-256color";
+                break;
+            case ColorMode::TrueColor:
+                terminal_name = "xterm-direct";
+                break;
+            case ColorMode::Monochrome:
+                break;
+        }
+
+        if (setenv("TERM", terminal_name, 1) == -1) {
+            perror("setenv TERM");
+            std::exit(127);
+        }
+        if (color_mode == ColorMode::TrueColor) {
+            if (setenv("COLORTERM", "truecolor", 1) == -1) {
+                perror("setenv COLORTERM");
+                std::exit(127);
+            }
+        } else if (unsetenv("COLORTERM") == -1) {
+            perror("unsetenv COLORTERM");
+            std::exit(127);
+        }
+
         execlp(shell.c_str(), shell.c_str(), nullptr);
         perror("execlp");
         std::exit(127);

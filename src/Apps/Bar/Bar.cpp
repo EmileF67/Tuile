@@ -2,8 +2,8 @@
 
 
 
-Bar::Bar(WINDOW* stdscr_, bool is_linux_console_)
-    : stdscr(stdscr_), is_linux_console(is_linux_console_)
+Bar::Bar(WINDOW* stdscr_, bool is_linux_console_, ColorManager& color_manager_)
+    : stdscr(stdscr_), is_linux_console(is_linux_console_), color_manager(color_manager_)
 {
     // On récupère la taille actuelle de la fenêtre
     getmaxyx(stdscr, rows, cols);
@@ -27,7 +27,7 @@ Bar::Bar(WINDOW* stdscr_, bool is_linux_console_)
 
     
     // On créer le cadre qui représente la barre
-    cadre = Cadre(win, {0, 0}, {2, w}, is_linux_console);
+    cadre = Cadre(win, {0, 0}, {2, w}, is_linux_console, color_manager_);
 }
 
 
@@ -63,8 +63,9 @@ void Bar::draw()
     // Nettoyer la fenêtre
     // werase(win);
 
-    // On dessine le cadre
+    apply_default_text_style();
     cadre.draw();
+    apply_default_text_style();
 
     // On affiche les modules de gauche
     draw_left();
@@ -76,7 +77,10 @@ void Bar::draw()
     draw_right();
 }
 
-
+void Bar::apply_default_text_style()
+{
+    wattrset(win, color_manager.get_pair_attr(color_manager.get_theme().ui.text));
+}
 
 
 void Bar::draw_left()
@@ -84,6 +88,7 @@ void Bar::draw_left()
     int cursor = 1;  // Commencer après le bord gauche du cadre
     for (auto& m : left) {
         if (m->should_be_drawn()) {
+            apply_default_text_style();
             m->draw(cursor);
         }
         cursor += m->size;
@@ -119,6 +124,7 @@ void Bar::draw_middle()
     // On affiche chaque module un par un
     for (auto& m : middle) {
         if (m->should_be_drawn()) {
+            apply_default_text_style();
             m->draw(cursor);
         }
         cursor += m->size;
@@ -139,6 +145,7 @@ void Bar::draw_right()
         cursor -= m->size;  // Décrémenter d'abord pour obtenir la position gauche du module
         if (cursor > 1) {  // Vérifier qu'on ne dépasse pas le bord gauche
             if (m->should_be_drawn()) {
+                apply_default_text_style();
                 m->draw(cursor);
             }
             cursor--;

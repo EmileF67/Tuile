@@ -3,6 +3,7 @@
 
 #include "Engine/Components/Popup2.h"
 #include "Engine/AppManager/AppManager.h"
+#include "Engine/ColorManager/ColorManager.h"
 #include "Apps/Bar/Bar.h"
 #include <ncurses.h>
 #include <string>
@@ -32,6 +33,7 @@ class MainEngine {
     private:
         WINDOW* stdscr;
         bool is_linux_console;
+        ColorManager color_manager;
 
         // ORDRE GARANTI
         // std::vector<WINDOW*> windows;
@@ -126,6 +128,8 @@ class MainEngine {
 
         // Permet de remettre à 0 les status de popup
         void reset_popups();
+
+        ColorManager& get_color_manager();
 };
 
 

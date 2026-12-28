@@ -11,9 +11,6 @@
 #include "Apps/App.h"
 
 
-#define COLOR_UNSELECTED 5
-#define COLOR_SELECTED 2
-
 enum class AppLauncherResultKind {
     Cancelled,
     Selected

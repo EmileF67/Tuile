@@ -13,8 +13,8 @@ class VtParser {
         State state;
         std::string csi_params;
         std::string intermediates;
-        short cur_fg;
-        short cur_bg;
+        TerminalColor cur_fg;
+        TerminalColor cur_bg;
         bool cur_bold;
         int utf8_codepoint;
         int utf8_remaining;

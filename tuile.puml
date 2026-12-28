@@ -1,4 +1,10 @@
 @startuml tuile
+' left to right direction
+' skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+hide empty members
 
 ' -----------------------------------------------------------------
 ' Main Engine et App
@@ -6,9 +12,14 @@
 
 package Engine_ {
 
+    class System <<static>> {
+        + {static} isLinuxConsole() : bool
+    }
+
     class MainEngine {
         - stdscr : WINDOW* <<borrowed>>
         - is_linux_console : bool
+        - color_manager : ColorManager
         - rows : int
         - cols : int
         - display_bar : bool
@@ -21,7 +32,7 @@ package Engine_ {
         - command_mode : bool
         - launcher_app_id : std::optional<AppId>
         - app_factory : const std::unique_ptr<AppFactory>
-        - std::optional<CursorRequest> cursor_request;
+        - cursor_request : std::optional<CursorRequest>
         + workspace_manager : std::unique_ptr<WorkspaceManager>
         + MainEngine(stdscr : WINDOW*, is_linux_console : bool, start_path : std::filesystem::path = current_path())
         + ~MainEngine()
@@ -46,6 +57,7 @@ package Engine_ {
         + reset_popups() : void
         + void request_cursor(WINDOW* window, int y, int x);
         + void update_cursor();
+        + get_color_manager() : ColorManager&
     }
 
     enum BarArea <<enum>> {
@@ -77,12 +89,13 @@ package UI_widgets_ {
         - x : std::pair<int,int>
         - y : std::pair<int,int>
         - is_linux_console : bool
-        - color : short
+        - color_manager : ColorManager*
         + Cadre()
-        + Cadre(stdscr : WINDOW*, x : std::pair<int,int>, y : std::pair<int,int>, is_linux_console : bool)
+        + Cadre(stdscr : WINDOW*, x : std::pair<int,int>, y : std::pair<int,int>, is_linux_console : bool, color_manager : ColorManager&)
         + draw() : void
         + cut_horizontal(row : int) : void
         + cut_vertical(col : int) : void
+        - get_color_attr() const : attr_t
     }
 
     class Input {
@@ -107,6 +120,7 @@ package UI_widgets_ {
         - win : WINDOW*
         - message : std::string
         - is_linux_console : bool
+        - color_manager : ColorManager&
         - rows : int
         - cols : int
         - x1 : int
@@ -115,7 +129,7 @@ package UI_widgets_ {
         - y2 : int
         - cadre : std::unique_ptr<Cadre>
         - entered : bool
-        + MessageBox(win : WINDOW*, message : const std::string&, is_linux_console : bool)
+        + MessageBox(win : WINDOW*, message : const std::string&, is_linux_console : bool, color_manager : ColorManager&)
         + draw() : void
         + handle_key(key : int) : void
         + is_entered() const : bool
@@ -145,11 +159,12 @@ package Popup_ {
         # cols : int
         # entered : bool
         # is_linux_console : bool
+        # color_manager : ColorManager&
         # height : int
         # width : int
         + titre : std::string
         + label : std::string
-        + Popup(stdscr : WINDOW*, titre : std::string, label : std::string, is_linux_console : bool)
+        + Popup(stdscr : WINDOW*, titre : std::string, label : std::string, is_linux_console : bool, color_manager : ColorManager&)
         + ~Popup()
         + get_win() : WINDOW*
         + is_entered() : bool
@@ -159,7 +174,7 @@ package Popup_ {
 
     class PopupInfo {
         + button_name : std::string
-        + PopupInfo(stdscr : WINDOW*, label : std::string, is_linux_console : bool)
+        + PopupInfo(stdscr : WINDOW*, label : std::string, is_linux_console : bool, color_manager : ColorManager&)
         + ~PopupInfo()
         + draw() : void
         + handle_key(key : int) : void
@@ -167,7 +182,7 @@ package Popup_ {
 
     class PopupInputText {
         - input : std::unique_ptr<Input>
-        + PopupInputText(stdscr : WINDOW*, label : std::string, is_linux_console : bool)
+        + PopupInputText(stdscr : WINDOW*, label : std::string, is_linux_console : bool, color_manager : ColorManager&)
         + ~PopupInputText()
         + get_text() : std::string
         + get_input() : Input*
@@ -178,7 +193,7 @@ package Popup_ {
     class PopupDoubleChoices {
         - choices : Choices
         - selected : short
-        + PopupDoubleChoices(stdscr : WINDOW*, label : std::string, choices : Choices, is_linux_console : bool)
+        + PopupDoubleChoices(stdscr : WINDOW*, label : std::string, choices : Choices, is_linux_console : bool, color_manager : ColorManager&)
         + ~PopupDoubleChoices()
         + get_selected() : short
         + set_selected(indice : short) : void
@@ -204,14 +219,16 @@ package Apps_.Bar_ {
         - rows : int
         - cols : int
         - is_linux_console : bool
+        - color_manager : ColorManager&
         - win : WINDOW*
         - cadre : Cadre
-        + <<create>> Bar(stdscr : WINDOW*, is_linux_console : bool)
+        + <<create>> Bar(stdscr : WINDOW*, is_linux_console : bool, color_manager : ColorManager&)
         + ~Bar()
         + get_win() : WINDOW*
         + ajout_module(module : std::unique_ptr<Module>, area : BarArea) : void
         + draw() : void
         - draw_left() : void
+        - apply_default_text_style() : void
         - draw_middle() : void
         - draw_right() : void
     }
@@ -256,33 +273,26 @@ package Apps_.Bar_ {
     ' System Usage
 
     class SystemUsage {
+        - color_manager : ColorManager&
         - datatype : DataType
-        + <<create>> SystemUsage(datatype : DataType)
+        + <<create>> SystemUsage(color_manager : ColorManager&, datatype : DataType)
         + <<override>> draw(x : int) : void
         - extract_cpu_data() : short
         - extract_gpu_data() : short
         - extract_ram_data() : short
         - extract_swap_data() : short
-        - compute_percentage_color(percentage : short) : short
+        - get_usage_style(percentage : int) : ColorStyle
+        - draw_usage_value(x : int, percentage : short, label : char) : void
         - draw_cpu_data(x : int) : void
         - draw_gpu_data(x : int) : void
         - draw_ram_data(x : int) : void
         - draw_swap_data(x : int) : void
     }
-
     enum DataType <<enum>> {
         Cpu
         Gpu
         Ram
         Swap
-    }
-
-    enum UsagePercentageColor <<enum>> {
-        Bleu = 0
-        Cyan = 20
-        Vert = 40
-        Jaune = 60
-        Rouge = 80
     }
 
     ' -------------------------
@@ -291,8 +301,9 @@ package Apps_.Bar_ {
     class Workspaces {
         - spaced : bool
         - wm : WorkspaceManager&
+        - color_manager : ColorManager&
         - active_workspace_id : WorkspaceId
-        + <<create>> Workspaces(wm_ : WorkspaceManager&, spaced_ : bool)
+        + <<create>> Workspaces(wm_ : WorkspaceManager&, spaced_ : bool, color_manager : ColorManager&)
         + ~Workspaces()
         + on_active_workspace_changed(id : WorkspaceId) : void
         + <<override>> draw(int x) : void
@@ -332,7 +343,6 @@ package Apps_.FileManager_ {
         - path_to_copy : std::string
         - editor : std::string
         - msgbox : std::unique_ptr<MessageBox>
-        - cursor_on : bool
         - aSpace : bool
         - display_icons : bool
         - display_perms : bool
@@ -346,11 +356,10 @@ package Apps_.FileManager_ {
         + <<override>> handle_key(key : int) : void
         + <<override>> poll() : void
         + <<override>> resize(rows : int, cols : int) : void
+        + <<override>> wants_cursor() const noexcept : bool
         + refresh_entries() : void
         + get_cwd() : std::string
         + is_editing_path() : bool
-        + toggle_focus() : void
-        + set_focused(focused_state : bool) : void
         + place_cursor() : void
         - copy_to_path() : void
         - tri_dossiers_fichiers(lst : const std::vector<std::string>&) : std::vector<std::string>
@@ -366,8 +375,10 @@ package Apps_.FileManager_ {
     struct EntryDisplay {
         + icon : std::string
         + size : std::string
-        + color : attr_t
-        + color_bg : attr_t
+        + style : ColorStyle
+        + selected_style : ColorStyle
+        + icon_style : ColorStyle
+        + selected_icon_style : ColorStyle
         + permissions : std::string
     }
 
@@ -411,6 +422,7 @@ package Apps_.Terminal_ {
         + <<override>> draw() : void
         + <<override>> handle_key(key : int) : void
         + <<override>> resize(rows : int, cols : int) : void
+        + <<override>> wants_cursor() const noexcept : bool
     }
 
 
@@ -418,7 +430,7 @@ package Apps_.Terminal_ {
         - master_fd : int
         - child_pid : pid_t <<POSIX>>
         + Pty()
-        + spawn(rows : int, cols : int, shell : const std::string) : bool
+        + spawn(rows : int, cols : int, shell : const std::string, color_mode : ColorMode, is_linux_console : bool) : bool
         + read_output(buf : char*, n : std::size_t) : ssize_t <<POSIX>>
         + write_input(buf : const char*, n : std::size_t) : void
         + resize(rows : int, cols : int) : void
@@ -427,12 +439,11 @@ package Apps_.Terminal_ {
 
     struct Cell {
         + ch : wchar_t
-        + fg : short
-        + bg : short
+        + fg : TerminalColor
+        + bg : TerminalColor
         + bold : bool
         + dirty : bool
     }
-
 
     class TermBuffer {
         - rows : int
@@ -440,17 +451,20 @@ package Apps_.Terminal_ {
         - grid : std::vector<std::vector<Cell>>
         - cursor_row : int
         - cursor_col : int
+        - cursor_visible : bool
         + TermBuffer(row_count : int = 24, column_count : int = 80)
         + at(r : int, c : int) : Cell&
         + get_rows() const : int
         + get_cols() const : int
         + get_cursor_row() const : int
         + get_cursor_col() const : int
+        + is_cursor_visible() const : bool
         + set_cursor(r : int, c : int) : void
+        + set_cursor_visible(visible : bool) : void
         + scroll_up(top : int, bot : int) : void
         + resize(row_count : int, column_count : int) : void
-        + clear(r : int, c : int, row_count : int, column_count : int, fg : short = 7, bg : short = 0, bold : bool = false) : void
-        + put(r : int, c : int, ch : wchar_t, fg : short, bg : short, bold : bool) : void
+        + clear(r : int, c : int, row_count : int, column_count : int, fg : TerminalColor = TerminalColor::indexed(7), bg : TerminalColor = TerminalColor::indexed(0), bold : bool = false) : void
+        + put(r : int, c : int, ch : wchar_t, fg : TerminalColor, bg : TerminalColor, bold : bool) : void
     }
 
 
@@ -459,8 +473,8 @@ package Apps_.Terminal_ {
         - state : State
         - csi_params : std::string
         - intermediates : std::string
-        - cur_fg : short
-        - cur_bg : short
+        - cur_fg : TerminalColor
+        - cur_bg : TerminalColor
         - cur_bold : bool
         - utf8_codepoint : int
         - utf8_remaining : int
@@ -503,10 +517,18 @@ package Apps_.Terminal_ {
     Terminal *-- Cadre
 
     TermBuffer *-- Cell
+    Cell *-- "2" TerminalColor
+    TerminalColor *-- RGB
     VtParser --> TermBuffer
+    VtParser ..> TerminalColor : parses indexed and RGB SGR colors
+    Pty ..> ColorMode : sets child TERM / COLORTERM
 
 }
 
+
+' -----------------------------------------------------------------
+' AppLauncher
+' -----------------------------------------------------------------
 
 package Apps_.AppLauncher_ {
     class AppLauncher {
@@ -560,7 +582,7 @@ package Engine_.Workspaces_ {
         + current() : Workspace&
         + current() const : const Workspace&
         + current_id() const : WorkspaceId
-        + workspace_count() const : std::size_t
+        + get_number_of_workspaces() const : std::size_t
         + draw_current() : void
         + handle_key(key : int) : void
         + poll_all() : void
@@ -667,16 +689,232 @@ package Apps_ {
         + <<virtual>> handle_key(key : int) : void
         + <<virtual>> poll() : void
         + <<virtual>> resize(rows : int, cols : int) : void
+        + <<virtual>> wants_cursor() const noexcept : bool
         + set_window(win : WINDOW*) noexcept : void
         + get_window() const noexcept : WINDOW*
     }
 }
 
 
+package Engine_.ColorManager_ {
+
+    ' ==========================================
+    ' ENUMERATIONS
+    ' ==========================================
+
+    enum ColorMode {
+        Monochrome
+        Ansi8
+        Ansi16
+        Palette256
+        TrueColor
+    }
+
+    ' ==========================================
+    ' COLOR DATA STRUCTURES
+    ' ==========================================
+
+    struct RGB {
+        + r : uint8_t
+        + g : uint8_t
+        + b : uint8_t
+    }
+
+    struct ColorDefinition {
+        + truecolor : RGB
+        + palette256 : short
+        + ansi16 : short
+        + ansi8 : short
+        + monochrome : attr_t = A_NORMAL
+    }
+
+    enum TerminalColorKind {
+        Indexed
+        RGB
+    }
+
+    struct TerminalColor {
+        + kind : TerminalColorKind
+        + index : int
+        + rgb : RGB
+        + {static} indexed(index : int) : TerminalColor
+        + {static} direct(rgb : RGB) : TerminalColor
+    }
+
+    struct TerminalPairAttributes {
+        + pair : int
+        + attributes : attr_t
+    }
+
+    struct ColorStyle {
+        + foreground : ColorDefinition
+        + background : ColorDefinition
+        + bold : bool = false
+    }
+
+    ' ==========================================
+    ' GENERAL UI THEME
+    ' ==========================================
+
+    struct UiTheme {
+        + border : ColorStyle
+        + title : ColorStyle
+        + text : ColorStyle
+        + muted_text : ColorStyle
+        + selected_text : ColorStyle
+        ' + selection : ColorStyle
+        ' + warning : ColorStyle
+        ' + error : ColorStyle
+        ' + success : ColorStyle
+    }
+
+    ' ==========================================
+    ' APPLICATION-SPECIFIC THEMES
+    ' ==========================================
+
+    struct FileManagerTheme {
+        + directory : ColorStyle
+        + selected_directory : ColorStyle
+        + file : ColorStyle
+        + selected_file : ColorStyle
+        + directory_icon : ColorStyle
+        + selected_directory_icon : ColorStyle
+        + file_icon : ColorStyle
+        + selected_file_icon : ColorStyle
+    }
+
+    ' ==========================================
+    ' DYNAMIC COLOR RULES
+    ' ==========================================
+
+    struct UsageColorThreshold {
+        + min_percentage : int
+        + style : ColorStyle
+    }
+
+    struct SystemUsageTheme {
+        + thresholds : std::vector<UsageColorThreshold>
+    }
+
+    ' ==========================================
+    ' GLOBAL THEME
+    ' ==========================================
+
+    struct Theme {
+        + ui : UiTheme
+        + file_manager : FileManagerTheme
+        + system_usage : SystemUsageTheme
+    }
+
+    ' ==========================================
+    ' NCURSES PAIR CACHE
+    ' ==========================================
+
+    struct ColorPairKey {
+        + foreground : int
+        + background : int
+        + operator==(other : const ColorPairKey&) : bool
+    }
+
+    class ColorPairHash {
+        + operator()(key : const ColorPairKey&) const : std::size_t
+    }
+
+    ' ==========================================
+    ' COLOR MANAGER
+    ' ==========================================
+
+    class ColorManager {
+        - color_mode : ColorMode
+        - theme : Theme
+        - pair_cache : std::unordered_map<ColorPairKey, int, ColorPairHash>
+        - terminal_pair_cache : std::unordered_map<ColorPairKey, int, ColorPairHash>
+        - next_pair : int
+        - next_terminal_pair : int
+        - supports_direct_color : bool
+        - detect_color_support() : void
+        - resolve_color(color : const ColorDefinition&, use_bold : bool&) : int
+        - resolve_terminal_color(color : const TerminalColor&, use_bold : bool&, use_blink : bool&, foreground : bool) : int
+        - get_or_create_pair(foreground : int, background : int) : int
+        - get_or_create_terminal_pair(foreground : int, background : int) : int
+        + <<create>> ColorManager()
+        + get_pair_attr(style : const ColorStyle&) : attr_t
+        + get_terminal_pair_attr(foreground : const TerminalColor&, background : const TerminalColor&, bold : bool) : TerminalPairAttributes
+        + get_theme() : const Theme&
+        + set_theme(new_theme : const Theme&) : void
+        + get_color_mode() : ColorMode
+        + get_terminal_color_mode() : ColorMode
+    }
+}
+
+Theme *-- UiTheme
+Theme *-- FileManagerTheme
+Theme *-- SystemUsageTheme
+
+UiTheme *-- ColorStyle
+FileManagerTheme *-- ColorStyle
+
+SystemUsageTheme *-- "0..*" UsageColorThreshold
+UsageColorThreshold *-- ColorStyle
+
+ColorStyle *-- "2" ColorDefinition
+ColorDefinition *-- RGB
+
+ColorManager *-- Theme
+ColorManager *-- "0..*" ColorPairKey : both pair caches
+ColorManager ..> ColorPairHash
+ColorManager ..> TerminalColor
+ColorManager ..> TerminalPairAttributes
+
+note right of ColorManager
+  Detects NO_COLOR and terminal color capabilities, including
+  direct-color terminfo entries. Terminal colors are resolved to
+  the effective host mode; Linux's 8-color console uses bold for
+  bright foregrounds. Pty exports that mode through TERM/COLORTERM.
+end note
+
+' ==========================================
+' EXTERNAL APPLICATIONS
+' ==========================================
+
+' package Apps_ {
+
+'     class FileManager {
+'         + draw_entries() : void
+'     }
+
+'     class SystemUsage {
+'         + draw_usage() : void
+'         - get_usage_style(percentage : int) : ColorStyle
+'     }
+' }
+
+
+
 
 ' -----------------------------------------------------------------
 ' Relations
 ' -----------------------------------------------------------------
+
+MainEngine *-- ColorManager
+
+FileManager ..> ColorManager : get_pair_attr()
+SystemUsage ..> ColorManager : get_pair_attr()
+Cadre ..> ColorManager : get_pair_attr()
+MessageBox ..> ColorManager
+Popup ..> ColorManager : get_pair_attr()
+Terminal ..> ColorManager : get_terminal_pair_attr()
+Bar ..> ColorManager : default text style
+Workspaces ..> ColorManager : active workspace style
+AppLauncher ..> ColorManager : UI theme styles
+
+FileManager ..> FileManagerTheme : uses
+SystemUsage ..> SystemUsageTheme : uses
+
+
+
+
+
 
 FileManager --|> App
 AppLauncher --|> App
@@ -697,6 +935,8 @@ WorkspaceManager --> AppFactory
 WorkspaceManager ..> LaunchRequest
 WorkspaceManager --> MainEngine
 AppFactory --> MainEngine
+LaunchRequest ..> TerminalLaunchConfig
+LaunchRequest ..> FileManagerLaunchConfig
 
 Bar "1" *-- "0..*" Module
 Module <|-- DateTime
@@ -707,9 +947,9 @@ WorkspaceManager "1" --> "0..*" WorkspaceObserver : notifies on active workspace
 Workspaces --> WorkspaceManager : subscribes / reads workspace count
 
 note right of WorkspaceManager
-  switch_to() notifies only after a successful change
-  to a different workspace; invalid ids and selecting
-  the already-active workspace produce no notification.
+  switch_to() selects an existing workspace or creates
+  workspaces up to the requested id (within the 0..9 range),
+  then notifies subscribed observers.
   Observers must unsubscribe before the manager is destroyed.
 end note
 
@@ -744,7 +984,6 @@ BarArea .. Bar
 DrawType .. DateTime
 ClipboardMode .. FileManager
 DataType .. SystemUsage
-UsagePercentageColor .. SystemUsage
 Choice .. PopupDoubleChoices
 Choices .. PopupDoubleChoices
 

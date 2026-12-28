@@ -9,10 +9,11 @@
 
 
 
-MessageBox::MessageBox(WINDOW* win_, const std::string& message_, bool is_linux_console_) 
+MessageBox::MessageBox(WINDOW* win_, const std::string& message_, bool is_linux_console_, ColorManager& color_manager_)
     : win(win_), 
       message(message_),
       is_linux_console(is_linux_console_),
+      color_manager(color_manager_),
       rows(0), cols(0), x1(0), y1(0), x2(0), y2(0), entered(false)
 {
     // Nothing heavy in constructor: size & placement are computed at draw time
@@ -109,7 +110,13 @@ void MessageBox::draw() {
     x2 = x1 + box_h - 1;
     y2 = y1 + box_w - 1;
 
-    cadre = std::unique_ptr<Cadre>(new Cadre(win, {x1, y1}, {x2, y2}, is_linux_console));
+    cadre = std::unique_ptr<Cadre>(new Cadre(
+        win,
+        {x1, y1},
+        {x2, y2},
+        is_linux_console,
+        color_manager
+    ));
     
     // Effacer la zone intérieure avant d'écrire
     for (int r = x1 + 1; r < x2; ++r) {
@@ -118,6 +125,7 @@ void MessageBox::draw() {
     
     // Afficher le message (limité à la hauteur disponible)
     int max_lines = box_h - 4;
+    wattrset(win, color_manager.get_pair_attr(color_manager.get_theme().ui.text));
     for (int i = 0; i < std::min(static_cast<int>(lines.size()), max_lines); ++i) {
         mvwaddstr(win, x1 + 2 + i, y1 + 2, lines[i].c_str());
     }
